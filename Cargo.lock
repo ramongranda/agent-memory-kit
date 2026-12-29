@@ -44,6 +44,7 @@ dependencies = [
  "chrono",
  "clap",
  "jsonschema",
+ "regex",
  "rmcp",
  "rustix",
  "serde",

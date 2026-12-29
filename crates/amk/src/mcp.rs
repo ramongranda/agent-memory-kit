@@ -31,6 +31,7 @@ struct Server {
     hosted: bool,
     definitions: Vec<Definition>,
     worker: Mutex<Option<Worker>>,
+    revisions: Mutex<Option<(Value, crate::backend::Session)>>,
 }
 
 // A single Basic Memory session stays warm across memory queries. If a call is
@@ -89,6 +90,18 @@ impl Worker {
         Ok(serde_json::from_str(&line)?)
     }
 }
+pub async fn workflow_candidate(repo: &Path, key: &str, op: &str) -> Result<Value> {
+    let exe = std::env::current_exe()?;
+    let mut worker = Worker::start(exe.parent().context("missing runtime directory")?, repo)?;
+    let result = worker
+        .call("workflow-candidate", json!({"key":key,"op":op}))
+        .await?;
+    worker.close().await;
+    result
+        .get("result")
+        .cloned()
+        .context("workflow scan failed")
+}
 impl Server {
     fn new(runtime: &Path, repo: PathBuf, hosted: bool) -> Result<Self> {
         let tools: Vec<Tool> = serde_json::from_str(include_str!("mcp-tools.json"))?;
@@ -108,6 +121,7 @@ impl Server {
             hosted,
             definitions,
             worker: Mutex::new(None),
+            revisions: Mutex::new(None),
         })
     }
     async fn pilot(&self, name: &str, a: &Value) -> Result<Value> {
@@ -186,6 +200,27 @@ impl Server {
         Ok(json!({"status":"ready","mcp_execution_enabled":self.hosted}))
     }
     async fn execute(&self, name: &str, args: Value) -> Result<Value> {
+        let revision_action = match name {
+            "amk_compare" => Some("compare"),
+            "amk_resolve_conflict" => Some("resolve-conflict"),
+            "amk_record" => Some("record"),
+            _ => None,
+        };
+        if let Some(action) = revision_action {
+            let mut slot = self.revisions.lock().await;
+            let (profile, session) = match slot.take() {
+                Some(pair) => pair,
+                None => {
+                    let profile = crate::binding::profile(&self.repo)?;
+                    let session = crate::backend::Session::connect(&profile).await?;
+                    (profile, session)
+                }
+            };
+            let result =
+                crate::revisions::run(&session, &profile, &self.repo, action, &args).await?;
+            *slot = Some((profile, session));
+            return Ok(result);
+        }
         if let Some(action) = name.strip_prefix("amk_pilot_") {
             return self.pilot(action, &args).await;
         }
@@ -285,6 +320,9 @@ pub fn serve(runtime: &Path, repo: PathBuf, hosted: bool) -> Result<()> {
                 }
                 Err(rmcp::service::ServerInitializeError::ConnectionClosed(_)) => {}
                 Err(error) => return Err(error.into()),
+            }
+            if let Some((_, session)) = server.revisions.lock().await.take() {
+                session.close().await?;
             }
             if let Some(worker) = server.worker.lock().await.take() {
                 worker.close().await;

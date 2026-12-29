@@ -4,6 +4,8 @@ mod binding;
 mod client_profile;
 mod launcher;
 mod mcp;
+mod record;
+mod revisions;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};

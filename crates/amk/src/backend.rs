@@ -35,69 +35,94 @@ fn verify_listing(listing: &Value, project: &str, vault: &Path) -> Result<()> {
     );
     Ok(())
 }
-async fn check(profile: &Value) -> Result<Value> {
-    let backend = profile["backend"].as_str().context("missing backend")?;
-    let project = profile["project"].as_str().context("missing project")?;
-    let vault = Path::new(profile["vault"].as_str().context("missing vault")?);
-    let scope = Uuid::parse_str(profile["scope"].as_str().context("missing scope")?)?;
-    let listing = timeout(
-        Duration::from_secs(30),
-        Command::new(backend)
-            .args(["project", "list", "--local", "--json"])
-            .kill_on_drop(true)
-            .output(),
-    )
-    .await??;
-    ensure!(listing.status.success(), "cannot list bound projects");
-    verify_listing(&serde_json::from_slice(&listing.stdout)?, project, vault)?;
-    let mut command = Command::new(backend);
-    command
-        .args(["mcp", "--project", project])
-        .env("HF_HUB_OFFLINE", "1")
-        .env("BASIC_MEMORY_NO_PROMOS", "1")
-        .env("BASIC_MEMORY_SEMANTIC_EMBEDDING_PROVIDER", "fastembed")
-        .env("BASIC_MEMORY_CLOUD_MODE", "false");
-    let session = ().serve(TokioChildProcess::new(command)?).await?;
-    let tools: BTreeSet<_> = session
-        .list_all_tools()
-        .await?
-        .into_iter()
-        .map(|t| t.name.into_owned())
-        .collect();
-    for tool in [
-        "bm_search",
-        "bm_context",
-        "bm_read",
-        "bm_write",
-        "bm_edit",
-        "bm_delete",
-    ] {
-        ensure!(
-            tools.contains(tool),
-            "missing required Basic Memory capability"
-        );
-    }
-    let args = json!({"project":project,"output_format":"json","query":"amk-healthcheck",
-        "mode":"text","path":format!("Projects/{scope}"),"page_size":1});
-    let result = session
-        .call_tool(
-            CallToolRequestParams::new("bm_search")
-                .with_arguments(args.as_object().unwrap().clone()),
+pub struct Session {
+    client: rmcp::service::RunningService<rmcp::RoleClient, ()>,
+    project: String,
+    tools: BTreeSet<String>,
+}
+impl Session {
+    pub async fn connect(profile: &Value) -> Result<Self> {
+        let backend = profile["backend"].as_str().context("missing backend")?;
+        let project = profile["project"].as_str().context("missing project")?;
+        let vault = Path::new(profile["vault"].as_str().context("missing vault")?);
+        let listing = timeout(
+            Duration::from_secs(30),
+            Command::new(backend)
+                .args(["project", "list", "--local", "--json"])
+                .kill_on_drop(true)
+                .output(),
         )
+        .await??;
+        ensure!(listing.status.success(), "cannot list bound projects");
+        verify_listing(&serde_json::from_slice(&listing.stdout)?, project, vault)?;
+        let mut command = Command::new(backend);
+        command
+            .args(["mcp", "--project", project])
+            .env("HF_HUB_OFFLINE", "1")
+            .env("BASIC_MEMORY_NO_PROMOS", "1")
+            .env("BASIC_MEMORY_SEMANTIC_EMBEDDING_PROVIDER", "fastembed")
+            .env("BASIC_MEMORY_CLOUD_MODE", "false");
+        let session = ().serve(TokioChildProcess::new(command)?).await?;
+        let tools: BTreeSet<_> = session
+            .list_all_tools()
+            .await?
+            .into_iter()
+            .map(|t| t.name.into_owned())
+            .collect();
+        for tool in [
+            "bm_search",
+            "bm_context",
+            "bm_read",
+            "bm_write",
+            "bm_edit",
+            "bm_delete",
+        ] {
+            ensure!(
+                tools.contains(tool),
+                "missing required Basic Memory capability"
+            );
+        }
+        Ok(Self {
+            client: session,
+            project: project.into(),
+            tools,
+        })
+    }
+    pub async fn call(
+        &self,
+        name: &'static str,
+        mut args: serde_json::Map<String, Value>,
+    ) -> Result<Value> {
+        args.insert("project".into(), json!(self.project));
+        args.insert("output_format".into(), json!("json"));
+        let result = self
+            .client
+            .call_tool(CallToolRequestParams::new(name).with_arguments(args))
+            .await?;
+        ensure!(result.is_error != Some(true), "memory operation rejected");
+        let data = result.structured_content.context("missing memory result")?;
+        let data = data.get("result").unwrap_or(&data);
+        ensure!(
+            data.is_object() && data.get("error").is_none_or(|v| v.is_null() || v == false),
+            "memory operation unavailable"
+        );
+        Ok(data.clone())
+    }
+    pub async fn close(self) -> Result<()> {
+        self.client.cancel().await?;
+        Ok(())
+    }
+}
+async fn check(profile: &Value) -> Result<Value> {
+    let scope = Uuid::parse_str(profile["scope"].as_str().context("missing scope")?)?;
+    let session = Session::connect(profile).await?;
+    let args = json!({"query":"amk-healthcheck","mode":"text","path":format!("Projects/{scope}"),"page_size":1});
+    session
+        .call("bm_search", args.as_object().unwrap().clone())
         .await?;
-    ensure!(result.is_error != Some(true), "memory search rejected");
-    let data = result
-        .structured_content
-        .context("missing memory search result")?;
-    let data = data.get("result").unwrap_or(&data);
-    ensure!(
-        data.is_object() && data.get("error").is_none_or(|v| v.is_null() || v == false),
-        "memory search unavailable"
-    );
-    session.cancel().await?;
-    Ok(
-        json!({"status":"ok","scope":scope.to_string(),"project":project,"mode":profile["mode"],"capabilities":tools}),
-    )
+    let report = json!({"status":"ok","scope":scope.to_string(),"project":session.project,"mode":profile["mode"],"capabilities":session.tools});
+    session.close().await?;
+    Ok(report)
 }
 
 #[cfg(test)]

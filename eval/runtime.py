@@ -83,7 +83,9 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
         op=str(uuid.uuid4()),
         files=["export.rs", "unchanged.rs"],
     )
-    created = cli("record", original)
+    native = Path(tmp) / "amk"
+    shutil.copy2(ROOT / "target/debug/amk", native)
+    created = json.loads(run([native, "record"], original))
     assert created["status"] == "created"
     assert cli("record", original)["status"] == "unchanged"
 

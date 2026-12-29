@@ -28,6 +28,30 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
         tail = &tail[1..];
     }
     let err: io::Error = match tail.split_first() {
+        Some((action, rest))
+            if matches!(
+                action.as_str(),
+                "record" | "resolve-conflict" | "review" | "compare"
+            ) =>
+        {
+            let name = match action.as_str() {
+                "record" => "amk record",
+                "resolve-conflict" => "amk resolve-conflict",
+                "review" => "amk review",
+                _ => "amk compare",
+            };
+            clap::Command::new(name)
+                .get_matches_from(std::iter::once(name).chain(rest.iter().map(String::as_str)));
+            let input: serde_json::Value = serde_json::from_reader(io::stdin().lock())?;
+            let profile = profile(repo)?;
+            let tree = git(repo, &["rev-parse", "--show-toplevel"])?;
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()?;
+            let result = rt.block_on(crate::revisions::one(&profile, &tree, action, &input))?;
+            println!("{result}");
+            return Ok(());
+        }
         Some((action, rest)) if action == "doctor" => {
             crate::backend::DoctorOptions::parse_from(
                 std::iter::once("doctor".to_owned()).chain(rest.iter().cloned()),

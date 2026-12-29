@@ -51,18 +51,18 @@ async def run(root, backend):
         check=True,
         stdout=sys.stderr,
     )
-    profile = dict(
-        backend=backend,
-        resolver=str(ROOT / "target/debug/amk"),
-        vault=str(vault),
-        root=str(repo),
-        worktree=str(repo),
-        project="atlas-lab",
-        state=str(root / "state"),
-        mode="text",
-        scope=scope,
-    )
-    mem = Memory(profile)
+    binary = ROOT / "target/debug/amk"
+    native_env = {**os.environ, "PATH": str(Path(backend).parent) + os.pathsep + os.defpath,
+                  "AMK_RESOLVER": str(binary)}
+
+    def amk(*args, **payload):
+        return json.loads(subprocess.check_output(
+            [binary, "--repo", repo, *args], input=json.dumps(payload), text=True, env=native_env
+        ))
+
+    binding = amk("bind", "--project", "atlas-lab", "--scope", scope)
+    profile = json.loads(Path(binding["profile"]).read_text())
+    mem = Memory(dict(profile, worktree=str(repo)))
     result = {}
     async with mem.session() as call:
         mem.active_session = call
@@ -85,14 +85,9 @@ async def run(root, backend):
                 result["two_hop_misses"] = misses
         mem.p["graph"] = False
         (repo / "compiler.py").write_text("# fixture\n")
-        await mem.record(
-            "compiler-cache",
-            "Rebuild cached exports",
-            "Compiler upgrade",
-            "fixture:anchor",
-            str(uuid.uuid4()),
-            files=["compiler.py"],
-        )
+        amk("record", key="compiler-cache", text="Rebuild cached exports",
+            reason="Compiler upgrade", source="fixture:anchor", op=str(uuid.uuid4()),
+            files=["compiler.py"])
         for signals in (False, True):
             mem.p["worktree_anchors"] = signals
             brief = await mem.brief("undocumented-failure")

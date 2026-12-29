@@ -98,37 +98,34 @@ async def pilot(home, repo, backend):
         check=True,
         stdout=sys.stderr,
     )
-    mem = Memory(
-        dict(
-            backend=backend,
-            resolver=str(ROOT / "target/debug/amk"),
-            vault=str(vault),
-            root=str(repo),
-            worktree=str(repo),
-            project=project,
-            state=str(home / "state"),
-            mode="text",
-            scope=str(uuid.uuid4()),
-        )
-    )
+    binary = ROOT / "target/debug/amk"
+    native_env = {**os.environ, "PATH": str(Path(backend).parent) + os.pathsep + os.defpath,
+                  "AMK_RESOLVER": str(binary)}
+
+    def amk(*args, **payload):
+        return json.loads(subprocess.check_output(
+            [binary, "--repo", repo, *args], input=json.dumps(payload), text=True, env=native_env
+        ))
+
+    binding = amk("bind", "--project", project)
+    profile = json.loads(Path(binding["profile"]).read_text())
+    mem = Memory(dict(profile, worktree=str(repo)))
     outcomes = []
     # Seed once, then restart the backend before retrieval.
-    async with mem.session() as call:
-        mem.active_session = call
-        for n, (key, question, target, marker) in enumerate(TASKS):
-            assert marker in (repo / target).read_text(), target
-            args = dict(key=key, reason=question, source="repository:" + target)
-            base = None
-            if n % 2:
-                old = TASKS[n - 1][2]
-                saved = await mem.record(
-                    **args, text=f"Edit `{old}`.", op=str(uuid.uuid4())
-                )
-                base = saved["checksum"]
-            saved = await mem.record(
-                **args, text=f"Edit `{target}`.", op=str(uuid.uuid4()), base=base
+    for n, (key, question, target, marker) in enumerate(TASKS):
+        assert marker in (repo / target).read_text(), target
+        args = dict(key=key, reason=question, source="repository:" + target)
+        base = None
+        if n % 2:
+            old = TASKS[n - 1][2]
+            saved = amk("record",
+                **args, text=f"Edit `{old}`.", op=str(uuid.uuid4())
             )
-            assert saved["status"] in {"created", "updated"}, saved["status"]
+            base = saved["checksum"]
+        saved = amk("record",
+            **args, text=f"Edit `{target}`.", op=str(uuid.uuid4()), base=base
+        )
+        assert saved["status"] in {"created", "updated"}, saved["status"]
     for round_index in range(2):
         mem.active_session = None
         async with mem.session() as call:

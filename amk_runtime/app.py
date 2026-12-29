@@ -40,10 +40,6 @@ async def dispatch(mem, command, args):
         return await mem.expand_note(args["ref"], args["checksum"])
     if command == "brief":
         return await mem.brief(**args)
-    if command == "resolve-conflict":
-        return await mem.resolve_conflict(**args)
-    if command == "record":
-        return await mem.record(**args)
     if command == "forget":
         return await mem.forget(
             args["key"], args["checksum"], args.get("apply") is True
@@ -110,50 +106,10 @@ async def dispatch(mem, command, args):
             return dict(
                 status="ok", key=key, checksum=checksum, known_at=known_at, **result
             )
-        if command == "compare" and not rows:
-            return {"status": "stale"}
         if not rows:
             return dict(status="empty")
-        if command == "review":
-            return dict(
-                status="ok",
-                checksum=checksum,
-                revisions=[
-                    dict(id=r["id"], source=r["source"], kind=r["kind"]) for r in rows
-                ],
-            )
         if checksum != args.get("checksum"):
             return dict(status="stale", checksum=checksum)
-        if command == "compare":
-            requested = args.get("revisions")
-            if (
-                not isinstance(requested, list)
-                or len(requested) != 2
-                or not all(isinstance(value, str) and value for value in requested)
-                or requested[0] == requested[1]
-            ):
-                raise ValueError("two distinct revision IDs required")
-            by_id = {row["id"]: row for row in rows}
-            if any(value not in by_id for value in requested):
-                return {"status": "empty"}
-            fields = (
-                "id",
-                "text",
-                "reason",
-                "source",
-                "recorded_at",
-                "valid_from",
-                "valid_to",
-            )
-            return {
-                "status": "ok",
-                "key": key,
-                "checksum": checksum,
-                "revisions": [
-                    {field: by_id[value].get(field) for field in fields}
-                    for value in requested
-                ],
-            }
         if command == "expand":
             resolved = mem.resolve(
                 rows, key, args.get("valid_at") or now(), args.get("known_at") or now()
@@ -178,10 +134,15 @@ async def memory_worker(mem):
                 request = json.loads(line)
                 action = request["action"]
                 arguments = request["arguments"]
-                if action in ("brief", "record", "resolve-conflict") and arguments.get("files") is None:
+                if action == "brief" and arguments.get("files") is None:
                     arguments["files"] = []
                 if action == "patterns":
                     result = await patterns.discover(mem)
+                elif action == "workflow-candidate":
+                    key = arguments["key"]
+                    candidates = await patterns.scan(mem, call, trigger=(key, arguments["op"]))
+                    result = next((candidate for candidate in candidates
+                                   if key in candidate["keys"] and candidate["support"] == patterns.MIN_SOURCES), None)
                 else:
                     result = await dispatch(mem, action, arguments)
                 response = {"result": result}
@@ -197,7 +158,7 @@ def main():
         args = args[2:]
     elif args and args[0].startswith("--repo="):
         args = args[1:]
-    native = ("bind", "credentials", "doctor", "pilot", "client-profile", "mcp")
+    native = ("bind", "credentials", "doctor", "pilot", "client-profile", "mcp", "record", "resolve-conflict", "review", "compare")
     if args and args[0] in native:
         launcher = shutil.which("amk")
         if not launcher:
@@ -227,13 +188,9 @@ def main():
     for action in (
         "inventory",
         "inspect",
-        "record",
         "brief",
-        "review",
         "expand",
-        "compare",
         "timeline",
-        "resolve-conflict",
         "forget",
         "propose",
         "recipe",
