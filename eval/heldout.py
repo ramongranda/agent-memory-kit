@@ -140,6 +140,7 @@ async def replay(args, backend, root):
     )
     session_owner = Memory(profile)
     timings = []
+    profiles = []
     correct = 0
     families = 0
     max_bytes = 0
@@ -160,11 +161,43 @@ async def replay(args, backend, root):
                     broad = await baseline_packet(call, "Projects")
                     scoped = await baseline_packet(call, mem.root)
                 for valid, known, expected in queries:
+                    if args.profile:
+                        phases = dict(search=0.0, read=0.0, resolver=0.0)
+
+                        async def measured_call(name, **kwargs):
+                            start = time.monotonic()
+                            try:
+                                return await call(name, **kwargs)
+                            finally:
+                                phase = {"bm_search": "search", "bm_read": "read"}.get(
+                                    name
+                                )
+                                if phase:
+                                    phases[phase] += (time.monotonic() - start) * 1000
+
+                        def measured_resolve(*params):
+                            start = time.monotonic()
+                            try:
+                                return Memory.resolve(mem, *params)
+                            finally:
+                                phases["resolver"] += (time.monotonic() - start) * 1000
+
+                        mem.active_session = measured_call
+                        mem.resolve = measured_resolve
                     t = time.monotonic()
                     result = await mem.brief(
                         "export-header", valid_at=stamp(valid), known_at=stamp(known)
                     )
                     timings.append((time.monotonic() - t) * 1000)
+                    if args.profile:
+                        profiles.append(
+                            dict(
+                                **phases,
+                                other=timings[-1] - sum(phases.values()),
+                                total=timings[-1],
+                                answerable=expected is not None,
+                            )
+                        )
                     max_bytes = max(max_bytes, len(encode(result).encode()))
                     actual = [i.get("text") for i in result["items"]]
                     ok = (
@@ -183,6 +216,7 @@ async def replay(args, backend, root):
             for k, score in group.items():
                 paired[k] += score
     return dict(
+        **({"query_profile_ms": profiles} if args.profile else {}),
         seed=args.seed,
         notes=args.notes,
         scope_families=args.families,
@@ -216,6 +250,11 @@ if __name__ == "__main__":
         "--compare",
         action="store_true",
         help="compare five evidence treatments using the same fixed reader",
+    )
+    p.add_argument(
+        "--profile",
+        action="store_true",
+        help="time backend search, note reads and temporal resolution per query",
     )
     p.add_argument("--seed", type=int, default=9071)
     p.add_argument("--out", type=Path, required=True)

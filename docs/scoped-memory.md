@@ -105,3 +105,17 @@ Current queries include changed worktree paths, including both names of a detect
 ## Hosted handoff evaluation
 
 `python3 eval/hosted-handoff.py` runs Codex → Copilot and Copilot → Codex in separate clean profiles using two random synthetic decisions. It checks the stored record, the reader's answer and the MCP tool names actually invoked. To enable it, supply dedicated lab credentials through `AMK_LAB_CODEX_API_KEY` and `AMK_LAB_COPILOT_TOKEN`. Without them the result is `not_run`. The two independent stdio client tests and CLI registration checks can run locally without hosted credentials.
+
+## Repository maintenance pilot and query profiling
+
+Run the following from the kit checkout with the debug resolver built and Basic Memory installed. The pilot makes a temporary Git clone under `~/workspaces` and creates a fresh vault. It verifies ten file-selection tasks against actual files and implementation markers in the clone. Five tasks include a superseded location. Both readers use the same path-selection rule on the evidence returned by their respective clients.
+
+```bash
+mkdir -p out/pilot
+"$(uv tool dir)/basic-memory/bin/python" eval/repo-pilot.py --out out/pilot/repo.json
+"$(uv tool dir)/basic-memory/bin/python" eval/heldout.py --profile --notes 10000 --out out/pilot/profile.json
+```
+
+The [pilot results](../eval/reports/repository-pilot.json) record the source commit and each selected file. Direct Basic Memory text search and the AMK brief both produced 10/10 correct selections with zero obsolete locations. These are deterministic file-selection tasks, so a hosted reader could behave differently. Counts of real user corrections require observation over time.
+
+The profiler records elapsed time per query for backend search, note reads, the Rust resolver and remaining adapter work. The sample includes answerable and empty queries. Index construction and opening the backend connection are timed separately.

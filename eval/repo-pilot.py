@@ -1,0 +1,194 @@
+"""Compare file-location decisions for ten maintenance tasks in a disposable checkout."""
+
+import argparse
+import asyncio
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "amk_runtime"))
+from runtime import Memory
+
+# The marker verifies that the target implements the requested operation.
+TASKS = [
+    (
+        "renderer",
+        "Locate the Markdown section parser",
+        "amk_runtime/sections.py",
+        "def sections(",
+    ),
+    (
+        "recipes",
+        "Locate recipe evidence review",
+        "amk_runtime/recipes.py",
+        "async def review(",
+    ),
+    (
+        "publication",
+        "Locate cross repository publication approval",
+        "amk_runtime/promotion.py",
+        "async def publish(",
+    ),
+    (
+        "profiles",
+        "Locate MCP client profile generation",
+        "amk_runtime/integration.py",
+        "def client_profile(",
+    ),
+    (
+        "installer",
+        "Locate the runtime launcher installer",
+        "scripts/install-runtime.sh",
+        "amk-resolve",
+    ),
+    (
+        "handoff",
+        "Locate hosted client handoff verification",
+        "eval/hosted-handoff.py",
+        "AMK_LAB_CODEX_API_KEY",
+    ),
+    (
+        "restore",
+        "Locate portable vault restoration checks",
+        "eval/portability.py",
+        "reindex",
+    ),
+    (
+        "anchors",
+        "Locate changed file signal evaluation",
+        "eval/signals.py",
+        "worktree_anchors",
+    ),
+    (
+        "timeline",
+        "Locate temporal regression fixtures runner",
+        "eval/temporal.py",
+        "resolve",
+    ),
+    (
+        "continuous",
+        "Locate the runtime CI workflow",
+        ".github/workflows/memory-runtime.yml",
+        "eval/runtime.py",
+    ),
+]
+
+
+async def pilot(home, repo, backend):
+    vault = home / "vault"
+    vault.mkdir()
+    os.environ.clear()
+    os.environ.update(
+        HOME=str(home),
+        PATH=os.defpath,
+        LANG="C.UTF-8",
+        HF_HUB_OFFLINE="1",
+        BASIC_MEMORY_NO_PROMOS="1",
+    )
+    project = "pilot"
+    subprocess.run(
+        [backend, "project", "add", project, str(vault), "--local"],
+        check=True,
+        stdout=sys.stderr,
+    )
+    mem = Memory(
+        dict(
+            backend=backend,
+            resolver=str(ROOT / "target/debug/amk"),
+            vault=str(vault),
+            root=str(repo),
+            worktree=str(repo),
+            project=project,
+            state=str(home / "state"),
+            mode="text",
+            scope=str(uuid.uuid4()),
+        )
+    )
+    outcomes = []
+    # Seed once, then restart the backend before retrieval.
+    async with mem.session() as call:
+        mem.active_session = call
+        for n, (key, question, target, marker) in enumerate(TASKS):
+            assert marker in (repo / target).read_text(), target
+            args = dict(key=key, reason=question, source="repository:" + target)
+            base = None
+            if n % 2:
+                old = TASKS[n - 1][2]
+                saved = await mem.record(
+                    **args, text=f"Edit `{old}`.", op=str(uuid.uuid4())
+                )
+                base = saved["checksum"]
+            saved = await mem.record(
+                **args, text=f"Edit `{target}`.", op=str(uuid.uuid4()), base=base
+            )
+            assert saved["status"] in {"created", "updated"}, saved["status"]
+    mem.active_session = None
+    async with mem.session() as call:
+        mem.active_session = call
+        for n, (key, question, target, marker) in enumerate(TASKS):
+            for variant in ["direct", "amk"] if n % 2 == 0 else ["amk", "direct"]:
+                if variant == "amk":
+                    response = await mem.brief(question)
+                    packets = [row["text"] for row in response["items"]]
+                else:
+                    results = await call(
+                        "bm_search", query=question, mode="text", page_size=5
+                    )
+                    packets = []
+                    for hit in results.get("results", []):
+                        identifier = hit["file_path"].removeprefix(project + "/")
+                        note = await call(
+                            "bm_read", identifier=identifier, max_tokens=350
+                        )
+                        packets.append(note["content"])
+                budget = 1200
+                selected = None
+                for packet in packets:
+                    encoded = packet.encode()
+                    matches = re.findall(
+                        r"Edit `([\w./-]+)`\.", encoded[:budget].decode(errors="ignore")
+                    )
+                    if matches:
+                        selected = matches[-1]
+                        break
+                    budget -= min(budget, len(encoded))
+                outcomes.append(
+                    dict(
+                        task=key,
+                        profile=variant,
+                        selected=selected,
+                        verified=selected == target
+                        and marker in (repo / target).read_text(),
+                        obsolete=bool(n % 2 and selected == TASKS[n - 1][2]),
+                    )
+                )
+    return dict(
+        checkout=subprocess.check_output(
+            ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True
+        ).strip(),
+        reader="last visible path in highest ranked matching packet",
+        cases=outcomes,
+    )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    opt = parser.parse_args()
+    backend = shutil.which("basic-memory")
+    workspaces = Path.home() / "workspaces"
+    with tempfile.TemporaryDirectory(dir=workspaces, prefix="amk-pilot-") as tmp:
+        home = Path(tmp)
+        repo = home / "checkout"
+        subprocess.run(
+            ["git", "clone", "--quiet", "--local", str(ROOT), str(repo)], check=True
+        )
+        result = asyncio.run(pilot(home, repo, backend))
+    opt.out.write_text(json.dumps(result, indent=2) + "\n")
