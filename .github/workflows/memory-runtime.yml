@@ -24,3 +24,4 @@ jobs:
           export PATH="$HOME/.local/bin:$PATH"
           scripts/install-runtime.sh
           python3 eval/runtime.py
+          python3 eval/publication.py

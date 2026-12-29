@@ -14,6 +14,7 @@ from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+import promotion
 from sections import neighbours, passage, reference, sections
 
 SECRET = re.compile(
@@ -183,7 +184,8 @@ class Memory:
     async def writer(self):
         state = Path(self.p["state"])
         state.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with (state / (self.scope + ".lock")).open("a") as lock:
+        realm = hashlib.sha256(str(self.vault).encode()).hexdigest()
+        with (state / (realm + ".lock")).open("a") as lock:
             # Waiting asynchronously allows the holder to finish its MCP request.
             while True:
                 try:
@@ -217,11 +219,22 @@ class Memory:
                     e["key"] == key for e in json.loads(match[1])["evidence"]
                 ):
                     dependents.append((identifier, recipe["checksum"]))
+            publications = list(promotion.dependents(self, path))
+            for manifest, data in publications:
+                if manifest.suffix != ".json":
+                    continue
+                public = promotion.public_path(self, Path(data["path"]).stem)
+                if (self.vault / public).is_file():
+                    public_note = await call("bm_read", identifier=public)
+                    dependents.append((public, public_note["checksum"]))
             if not apply:
                 return {
                     "status": "preview",
                     "revisions": len(BLOCK.findall(note["content"])),
-                    "dependent_recipes": len(dependents),
+                    "dependent_recipes": sum(
+                        p.startswith(self.root + "/") for p, _ in dependents
+                    ),
+                    "dependent_publications": len(publications),
                     "checksum": checksum,
                 }
             marker.touch(mode=0o600)
@@ -229,6 +242,8 @@ class Memory:
                 await call(
                     "bm_delete", identifier=identifier, expected_checksum=version
                 )
+            for manifest, _ in publications:
+                manifest.unlink(missing_ok=True)
             await call("bm_delete", identifier=path, expected_checksum=checksum)
             return {"status": "deleted"}
 
@@ -395,6 +410,7 @@ class Memory:
                 and path.resolve() == path
                 and path.is_file()
                 and path.suffix == ".md"
+                and promotion.visible(self, name)
             ):
                 paths.add(name)
         return paths

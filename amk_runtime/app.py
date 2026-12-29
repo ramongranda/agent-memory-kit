@@ -12,6 +12,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import promotion
 import recipes
 from integration import client_profile, inspection, inventory
 from runtime import Memory, encode, git_root, now
@@ -222,6 +223,9 @@ def main():
         "--share", action="append", default=[], metavar="Global/NOTE.md"
     )
     bind_parser.add_argument("--mode", choices=["text", "hybrid"], default="text")
+    sub.add_parser("stage-global")
+    pub = sub.add_parser("publish-global")
+    pub.add_argument("draft")
     client = sub.add_parser("client-profile")
     client.add_argument("directory")
     for action in (
@@ -262,6 +266,23 @@ def main():
                 )
             )
         )
+    elif args.command == "stage-global":
+        data = json.load(sys.stdin)
+        other_root = git_root(data.pop("other_repo"))
+        other_profile = json.loads(profile_path(other_root).read_text())
+        if other_profile["root"] != str(other_root):
+            raise ValueError("profile root mismatch")
+        print(encode(asyncio.run(promotion.stage(mem, Memory(other_profile), **data))))
+    elif args.command == "publish-global":
+        draft = promotion.draft_file(mem, args.draft)
+        approved = json.loads(draft.read_text())
+        if not sys.stdin.isatty():
+            raise ValueError("interactive human review required")
+        print(approved["path"], approved["summary"], sep="\n")
+        if input("Type the publication path to confirm: ") == approved["path"]:
+            print(encode(asyncio.run(promotion.publish(mem, draft, approved))))
+        else:
+            print(encode(dict(status="cancelled")))
     elif args.command == "inspect":
         print(asyncio.run(inspection(mem)))
     elif args.command == "inventory":

@@ -13,7 +13,23 @@ def filename(mem, name):
     return path
 
 
-async def propose(mem, name, keys, counterexample):
+async def propose(mem, name, keys, counterexample, steps=None):
+    if steps is not None:
+        required = {
+            "condition",
+            "diagnosis",
+            "failed_attempt",
+            "solution",
+            "verification",
+        }
+        if set(steps) != required or any(
+            not isinstance(value, str)
+            or not value.strip()
+            or len(value) > 300
+            or SECRET.search(value)
+            for value in steps.values()
+        ):
+            raise ValueError("invalid or sensitive recipe fields")
     if (
         not 2 <= len(set(keys)) == len(keys) <= 5
         or not counterexample.strip()
@@ -33,11 +49,19 @@ async def propose(mem, name, keys, counterexample):
             result = mem.resolve(rows, key, stamp, stamp)
             if result["status"] != "ok" or result["source"] in sources:
                 return {"status": "insufficient_evidence"}
+            row = next(r for r in rows if r["id"] == result["revision"])
+            if row["kind"] not in {"observation", "decision"} or (
+                row.get("anchors")
+                and mem.fingerprints(row["anchors"]) != row["anchors"]
+            ):
+                return {"status": "insufficient_evidence"}
             sources.add(result["source"])
             evidence.append(
                 dict(key=key, revision=result["revision"], checksum=checksum)
             )
         manifest = dict(evidence=evidence, counterexample=counterexample)
+        if steps:
+            manifest["steps"] = steps
         content = f"# {name}\n\n<!-- amk:recipe -->\n```json\n{encode(manifest)}\n```\n"
         await call("bm_write", identifier=path, content=content, overwrite=False)
         return {"status": "proposed", "name": name}
@@ -73,5 +97,8 @@ async def review(mem, name, call=None):
             return {"status": "stale"}
         items.append(current)
     return dict(
-        status="review", evidence=items, counterexample=manifest["counterexample"]
+        status="review",
+        evidence=items,
+        counterexample=manifest["counterexample"],
+        **({"steps": manifest["steps"]} if "steps" in manifest else {}),
     )

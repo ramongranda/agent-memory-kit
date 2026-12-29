@@ -5,6 +5,7 @@ import asyncio
 import json
 import os
 import random
+import re
 import resource
 import shutil
 import statistics
@@ -22,6 +23,27 @@ from runtime import Memory, encode
 
 def stamp(day):
     return f"2026-03-{day:02d}T12:00:00Z"
+
+
+async def baseline_packet(call, path):
+    result = await call(
+        "bm_search", query="export-header", mode="text", path=path, page_size=5
+    )
+    packet = ""
+    for hit in result.get("results", []):
+        name = hit.get("file_path", "").removeprefix("atlas-lab/")
+        if not name.startswith(path + "/"):
+            continue
+        note = await call("bm_read", identifier=name, max_tokens=300)
+        packet += note["content"] + "\n"
+        if len(packet.encode()) >= 1200:
+            break
+    return packet.encode()[:1200].decode(errors="ignore")
+
+
+def answer(packet):
+    match = re.search(r"X-Atlas-[0-9a-f]{16}", packet)
+    return match[0] if match else None
 
 
 async def replay(args, backend, root):
@@ -121,14 +143,22 @@ async def replay(args, backend, root):
     correct = 0
     families = 0
     max_bytes = 0
+    paired = {
+        v: 0 for v in ("A_no_memory", "B_project", "C_scope", "D_resolver", "E_oracle")
+    }
+    group_scores = []
     start = time.monotonic()
     async with session_owner.session() as call:
         cold = time.monotonic() - start
         for worlds in scopes:
+            group = dict.fromkeys(paired, 0)
             complete = True
             for scope, queries in worlds:
                 mem = Memory(dict(profile, scope=scope))
                 mem.active_session = call
+                if args.compare:
+                    broad = await baseline_packet(call, "Projects")
+                    scoped = await baseline_packet(call, mem.root)
                 for valid, known, expected in queries:
                     t = time.monotonic()
                     result = await mem.brief(
@@ -142,9 +172,16 @@ async def replay(args, backend, root):
                         if expected
                         else not actual and result["status"] == "empty"
                     )
+                    if args.compare:
+                        packets = ["", broad, scoped, " ".join(actual), expected or ""]
+                        for variant, packet in zip(paired, packets):
+                            group[variant] += int(answer(packet) == expected)
                     correct += int(ok)
                     complete = complete and ok
             families += int(complete)
+            group_scores.append(group)
+            for k, score in group.items():
+                paired[k] += score
     return dict(
         seed=args.seed,
         notes=args.notes,
@@ -163,6 +200,11 @@ async def replay(args, backend, root):
             p.stat().st_size for p in (root / ".basic-memory").glob("*.db*")
         ),
         reader="deterministic exact-match verifier",
+        **(
+            {"first_value_reader": paired, "paired_per_scope_group": group_scores}
+            if args.compare
+            else {}
+        ),
     )
 
 
@@ -170,6 +212,11 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--families", type=int, default=50)
     p.add_argument("--notes", type=int, default=1000)
+    p.add_argument(
+        "--compare",
+        action="store_true",
+        help="compare five evidence treatments using the same fixed reader",
+    )
     p.add_argument("--seed", type=int, default=9071)
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
@@ -180,3 +227,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="amk-heldout-") as tmp:
         result = asyncio.run(replay(args, backend, Path(tmp)))
     output.write_text(json.dumps(result, indent=2) + "\n")
+    if result["correct"] != result["cases"]:
+        sys.exit("scope or timeline regression")

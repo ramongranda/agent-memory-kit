@@ -82,3 +82,20 @@ A forget preview reports the number of dependent recipes. Applying it removes th
 The [verified edit comparison](../eval/reports/task-edits.md) uses the same retrieval packets to generate and verify disposable JSON configuration edits. Reproduce it after the paired retrieval commands with `python3 tools/lab/tasks.py --baseline out/B --candidate out/C --report out/task-edits.md`.
 
 Use `amk inspect` for a Markdown table of current, conflicting, stale and invalid sources. The report goes to standard output. Configure a new binding with `--handoff-days N` to change the 14-day default. With `--graph --graph-hops 2` a compound query can traverse a second explicit wikilink within the allowed scope. Short links with ambiguous targets are skipped.
+
+## Review a generalization for sharing
+
+A human can publish a short generalization supported by two independent, current decisions from different bound repositories in the same project and vault. The first implementation accepts single-revision decisions without file anchors or expiration. In the first repository, provide the second checkout and one source key from each repository.
+
+```bash
+amk stage-global <<'JSON'
+{"other_repo":"/home/user/workspaces/second","keys":["first-decision","second-decision"],"slug":"compiler-guide","summary":"Rebuild the compiler cache after upgrading the toolchain."}
+JSON
+amk publish-global DRAFT_UUID
+```
+
+The draft stays under the user's private state directory. Pending drafts expire after 24 hours and are cleaned up on the next draft operation. The publication command previews the exact destination and text in an interactive terminal. Check the wording for private project names or values before confirming. The published Markdown contains only the reviewed title and summary. The managed profile requires an explicit `--share Global/Reviewed/compiler-guide.md` allowlist entry and a matching local provenance manifest. Changing either source invalidates the shared item. Forgetting a source removes the dependent publication. After a move to a new vault path, the managed profile requires a fresh review for published items. A direct Markdown reader can see any files to which its operating-system account has access.
+
+## Restore an offline text profile
+
+For a synthetic transfer, run `python3 eval/portability.py seed /tmp/amk-fixture` on the source machine. Copy that generated fixture directory and run `python3 eval/portability.py restore /tmp/amk-fixture` on the target with the runtime installed. The fixture deliberately includes an old snapshot of a forgotten note. The check verifies the current decision and the continued suppression of that snapshot after rebuilding search. For an offline restoration, register the empty destination project first, copy the Markdown and deletion markers, then run `basic-memory reindex --search --project PROJECT`. Bind the new checkout using the original scope UUID.
