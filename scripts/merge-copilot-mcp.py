@@ -14,6 +14,7 @@ def main() -> int:
     parser.add_argument("config", type=Path)
     parser.add_argument("command")
     parser.add_argument("project")
+    parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
 
     path = args.config.expanduser()
@@ -56,6 +57,8 @@ def main() -> int:
             "Review it and merge the desired command manually."
         )
 
+    if args.check:
+        return 0
     if path.exists():
         backup = path.with_name(path.name + ".agent-memory-kit.bak")
         if not backup.exists():

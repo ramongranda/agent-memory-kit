@@ -61,6 +61,7 @@ while (($#)); do
   esac
 done
 
+[[ "$PROJECT_NAME" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]] || fail "invalid project name"
 VAULT_PATH="$(realpath -m -- "$VAULT_PATH")"
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 
@@ -128,13 +129,6 @@ ensure_basic_memory() {
 }
 
 prepare_vault() {
-  mkdir -p "$VAULT_PATH/Global" "$VAULT_PATH/Projects" \
-    "$VAULT_PATH/Environment" "$VAULT_PATH/Handovers"
-  local policy="$VAULT_PATH/Global/Agent Memory Policy.md"
-  if [[ ! -e "$policy" ]]; then
-    install -m 0644 "$SCRIPT_DIR/templates/agent-memory-policy.md" "$policy"
-  fi
-
   local projects_json
   projects_json="$(basic-memory project list --local --json)"
   if python3 - "$projects_json" "$PROJECT_NAME" "$VAULT_PATH" <<'PY'
@@ -146,7 +140,7 @@ data = json.loads(sys.argv[1])
 name, expected = sys.argv[2], os.path.realpath(sys.argv[3])
 project = next((p for p in data.get("projects", []) if p.get("name") == name), None)
 if project is None:
-    raise SystemExit(1)
+    raise SystemExit(3)
 actual = os.path.realpath(os.path.expanduser(project.get("local_path") or project.get("path") or ""))
 if actual != expected:
     print(f"Project {name!r} already points to {actual}, not {expected}.", file=sys.stderr)
@@ -158,44 +152,53 @@ PY
     :
   else
     local status=$?
-    if ((status == 1)); then
+    if ((status == 3)); then
       basic-memory project add "$PROJECT_NAME" "$VAULT_PATH" --local
     else
       exit "$status"
     fi
   fi
+  mkdir -p "$VAULT_PATH/Global" "$VAULT_PATH/Projects" \
+    "$VAULT_PATH/Environment" "$VAULT_PATH/Handovers"
+  local policy="$VAULT_PATH/Global/Agent Memory Policy.md"
+  if [[ ! -e "$policy" ]]; then
+    install -m 0644 "$SCRIPT_DIR/templates/agent-memory-policy.md" "$policy"
+  fi
+}
+
+preflight_clients() {
+  CODEX_MEMORY_STATE=absent
+  if command -v codex >/dev/null; then
+    CODEX_MEMORY_STATE="$(codex mcp list --json | python3 "$SCRIPT_DIR/scripts/check-codex-mcp.py" "$BASIC_MEMORY_BIN" "$PROJECT_NAME")"
+  fi
+  if has_copilot; then
+    python3 "$SCRIPT_DIR/scripts/merge-copilot-mcp.py" "$HOME/.copilot/mcp-config.json" "$BASIC_MEMORY_BIN" "$PROJECT_NAME" --check
+  fi
+}
+
+has_copilot() {
+  command -v copilot >/dev/null || {
+    command -v code >/dev/null && code --list-extensions 2>/dev/null | grep -ix 'github\.copilot-chat' >/dev/null
+  }
 }
 
 configure_codex() {
   command -v codex >/dev/null || return 0
-  local listed=0
-  if codex mcp list 2>/dev/null | awk 'NR > 1 && $1 == "basic-memory" { found=1 } END { exit !found }'; then
-    listed=1
-  fi
-
-  if ((listed)); then
-    printf 'Codex already has an MCP server named basic-memory; leaving its entry unchanged. Inspect it with: codex mcp list\n'
-  else
+  if [[ "$CODEX_MEMORY_STATE" == absent ]]; then
     codex mcp add --env BASIC_MEMORY_NO_PROMOS=1 basic-memory -- \
       "$BASIC_MEMORY_BIN" mcp --project "$PROJECT_NAME"
   fi
   python3 "$SCRIPT_DIR/scripts/merge-instructions.py" \
-    "$HOME/.codex/AGENTS.md" "$SCRIPT_DIR/templates/shared-memory-instructions.md"
+    "$HOME/.codex/AGENTS.md" "$SCRIPT_DIR/templates/shared-memory-instructions.md" --project "$PROJECT_NAME"
 }
 
 configure_copilot() {
-  local copilot_available=0
-  if command -v copilot >/dev/null; then
-    copilot_available=1
-  elif command -v code >/dev/null && code --list-extensions 2>/dev/null | grep -i '^github\.copilot-chat$' >/dev/null; then
-    copilot_available=1
-  fi
-  ((copilot_available)) || return 0
+  has_copilot || return 0
 
   python3 "$SCRIPT_DIR/scripts/merge-copilot-mcp.py" \
     "$HOME/.copilot/mcp-config.json" "$BASIC_MEMORY_BIN" "$PROJECT_NAME"
   python3 "$SCRIPT_DIR/scripts/merge-instructions.py" \
-    "$HOME/.copilot/copilot-instructions.md" "$SCRIPT_DIR/templates/shared-memory-instructions.md"
+    "$HOME/.copilot/copilot-instructions.md" "$SCRIPT_DIR/templates/shared-memory-instructions.md" --project "$PROJECT_NAME"
 }
 
 install_bref() {
@@ -260,6 +263,7 @@ EOF
 
 printf 'Shared vault: %s\n' "$VAULT_PATH"
 ensure_basic_memory
+preflight_clients
 prepare_vault
 configure_codex
 configure_copilot

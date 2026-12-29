@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import shutil
+import re
 from pathlib import Path
 
 BEGIN = "<!-- BEGIN agent-memory-kit managed section -->"
@@ -15,10 +16,13 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("target", type=Path)
     parser.add_argument("template", type=Path)
+    parser.add_argument("--project", default="global")
     args = parser.parse_args()
 
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", args.project):
+        parser.error("invalid project name")
     target = args.target.expanduser()
-    block = args.template.read_text(encoding="utf-8").strip()
+    block = args.template.read_text(encoding="utf-8").strip().replace("{{project}}", args.project)
     if BEGIN not in block or END not in block:
         parser.error("template is missing the managed block markers")
 

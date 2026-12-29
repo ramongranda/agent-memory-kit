@@ -14,10 +14,7 @@ cat > "$FAKE_BIN/codex" <<'CODEX'
 #!/usr/bin/env bash
 set -Eeuo pipefail
 if [[ "${1:-}" == mcp && "${2:-}" == list ]]; then
-  printf 'NAME COMMAND\n'
-  if [[ -f "$HOME/codex-basic-memory-added" ]]; then
-    printf 'basic-memory basic-memory\n'
-  fi
+  printf '[]\n'
   exit 0
 fi
 if [[ "${1:-}" == mcp && "${2:-}" == add ]]; then
