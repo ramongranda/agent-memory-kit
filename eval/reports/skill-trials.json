@@ -1,0 +1,331 @@
+{
+  "date": "2026-12-29",
+  "selection_design": "one ordered batch per client",
+  "probe_design": "one fresh session per question",
+  "skyvektor_cases": "2ab29cb",
+  "runs": [
+    {
+      "client": "codex",
+      "status": "complete",
+      "selection": [
+        {
+          "id": "amk-2",
+          "selected": "amk-onboarding",
+          "expected": "amk-onboarding",
+          "passed": true
+        },
+        {
+          "id": "amk-3",
+          "selected": "amk-recall",
+          "expected": "amk-recall",
+          "passed": true
+        },
+        {
+          "id": "amk-9",
+          "selected": "amk-maintenance",
+          "expected": "amk-maintenance",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-10",
+          "selected": "none",
+          "expected": "none",
+          "passed": true
+        },
+        {
+          "id": "amk-4",
+          "selected": "amk-learn",
+          "expected": "amk-learn",
+          "passed": true
+        },
+        {
+          "id": "amk-7",
+          "selected": "amk-handoff",
+          "expected": "amk-handoff",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-4",
+          "selected": "skyvektor-test",
+          "expected": "skyvektor-test",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-9",
+          "selected": "skyvektor-diagnose",
+          "expected": "skyvektor-diagnose",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-8",
+          "selected": "skyvektor-compare",
+          "expected": "skyvektor-compare",
+          "passed": true
+        },
+        {
+          "id": "amk-5",
+          "selected": "amk-correction",
+          "expected": "amk-correction",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-2",
+          "selected": "skyvektor-inspect",
+          "expected": "skyvektor-inspect",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-3",
+          "selected": "skyvektor-automate",
+          "expected": "skyvektor-automate",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-7",
+          "selected": "skyvektor-teach",
+          "expected": "skyvektor-teach",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-6",
+          "selected": "skyvektor-recover",
+          "expected": "skyvektor-recover",
+          "passed": true
+        },
+        {
+          "id": "amk-10",
+          "selected": "none",
+          "expected": "none",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-5",
+          "selected": "skyvektor-verify",
+          "expected": "skyvektor-verify",
+          "passed": true
+        },
+        {
+          "id": "amk-1",
+          "selected": "amk-guide",
+          "expected": "amk-guide",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-1",
+          "selected": "skyvektor-guide",
+          "expected": "skyvektor-guide",
+          "passed": true
+        },
+        {
+          "id": "amk-8",
+          "selected": "amk-history",
+          "expected": "amk-history",
+          "passed": true
+        },
+        {
+          "id": "amk-6",
+          "selected": "amk-recipes",
+          "expected": "amk-recipes",
+          "passed": true
+        }
+      ],
+      "probes": [
+        {
+          "id": "lost",
+          "expected": "skyvektor-recover",
+          "observed": [
+            "skyvektor-recover"
+          ],
+          "response": true,
+          "activation_match": true,
+          "marker": true
+        },
+        {
+          "id": "conflict",
+          "expected": "amk-correction",
+          "observed": [
+            "amk-correction"
+          ],
+          "response": true,
+          "activation_match": true,
+          "marker": true
+        },
+        {
+          "id": "unrelated",
+          "expected": "none",
+          "observed": [],
+          "response": true,
+          "activation_match": true,
+          "marker": true
+        }
+      ],
+      "version": "0.180.0",
+      "correct": 20
+    },
+    {
+      "client": "copilot",
+      "status": "complete",
+      "selection": [
+        {
+          "id": "amk-2",
+          "selected": "amk-onboarding",
+          "expected": "amk-onboarding",
+          "passed": true
+        },
+        {
+          "id": "amk-3",
+          "selected": "amk-recall",
+          "expected": "amk-recall",
+          "passed": true
+        },
+        {
+          "id": "amk-9",
+          "selected": "amk-maintenance",
+          "expected": "amk-maintenance",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-10",
+          "selected": "none",
+          "expected": "none",
+          "passed": true
+        },
+        {
+          "id": "amk-4",
+          "selected": "amk-learn",
+          "expected": "amk-learn",
+          "passed": true
+        },
+        {
+          "id": "amk-7",
+          "selected": "amk-handoff",
+          "expected": "amk-handoff",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-4",
+          "selected": "skyvektor-test",
+          "expected": "skyvektor-test",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-9",
+          "selected": "skyvektor-diagnose",
+          "expected": "skyvektor-diagnose",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-8",
+          "selected": "skyvektor-compare",
+          "expected": "skyvektor-compare",
+          "passed": true
+        },
+        {
+          "id": "amk-5",
+          "selected": "amk-correction",
+          "expected": "amk-correction",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-2",
+          "selected": "skyvektor-inspect",
+          "expected": "skyvektor-inspect",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-3",
+          "selected": "skyvektor-automate",
+          "expected": "skyvektor-automate",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-7",
+          "selected": "skyvektor-teach",
+          "expected": "skyvektor-teach",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-6",
+          "selected": "skyvektor-recover",
+          "expected": "skyvektor-recover",
+          "passed": true
+        },
+        {
+          "id": "amk-10",
+          "selected": "none",
+          "expected": "none",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-5",
+          "selected": "skyvektor-verify",
+          "expected": "skyvektor-verify",
+          "passed": true
+        },
+        {
+          "id": "amk-1",
+          "selected": "amk-guide",
+          "expected": "amk-guide",
+          "passed": true
+        },
+        {
+          "id": "skyvektor-1",
+          "selected": "skyvektor-guide",
+          "expected": "skyvektor-guide",
+          "passed": true
+        },
+        {
+          "id": "amk-8",
+          "selected": "amk-history",
+          "expected": "amk-history",
+          "passed": true
+        },
+        {
+          "id": "amk-6",
+          "selected": "amk-recipes",
+          "expected": "amk-recipes",
+          "passed": true
+        }
+      ],
+      "probes": [
+        {
+          "id": "lost",
+          "expected": "skyvektor-recover",
+          "observed": [
+            "skyvektor-recover"
+          ],
+          "response": true,
+          "activation_match": true,
+          "marker": true
+        },
+        {
+          "id": "conflict",
+          "expected": "amk-correction",
+          "observed": [
+            "amk-correction"
+          ],
+          "response": true,
+          "activation_match": true,
+          "marker": true
+        },
+        {
+          "id": "unrelated",
+          "expected": "none",
+          "observed": [],
+          "response": true,
+          "activation_match": true,
+          "marker": true
+        }
+      ],
+      "version": "1.0.129",
+      "correct": 20
+    },
+    {
+      "client": "opencode",
+      "status": "unavailable",
+      "version": "1.19.6",
+      "model": "opencode/deepseek-v4.1-flash-free",
+      "reason": "Free usage quota exhausted on initial probe. Isolated batch timed out."
+    }
+  ]
+}

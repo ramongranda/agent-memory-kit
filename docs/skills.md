@@ -57,3 +57,19 @@ The instruction explicitly asks for a skill name or none. This measures selectio
 For a controlled comparison, repeat the same live run with `--with-descriptions`. This passes `--disable omit_skill_descriptions` only to the test process. Compare the digest and row IDs between runs, and record the client version separately. The flag does not change the user's persistent profile. A client that omits descriptions may confuse historical reconstruction with comparing two conflicting current decisions. When no timeline is requested use amk-correction for those conflicts.
 
 In the [29 December selection trial](../eval/reports/skill-selection.json), Codex CLI 0.180.0 selected the expected skill or abstained in 19 of 20 cases with the default profile, both before and after the description changes. Both misses selected amk-history for an active conflict. The same revised catalog scored 20 of 20 with descriptions enabled. These are repeated measurements on the same small set, not independent samples. For an interactive comparison on the tested CLI, run `codex --disable omit_skill_descriptions` for one session. This may increase input context.
+
+## Observe skill use in client sessions
+
+Use the [client trial driver](../scripts/skill_trials.py) only with reviewed synthetic cases and installed profiles. Each live trial can use provider quota. It submits a single ordered batch of twenty classification requests, then three separate ordinary questions. The questions ask about a lost reply, conflicting decisions, and unrelated arithmetic. No probe asks for a skill by name. Batch results are not directly comparable with the one-session-per-case trial.
+
+```sh
+python3 scripts/skill_trials.py --skyvektor ../skyvektor --live codex
+python3 scripts/skill_trials.py --skyvektor ../skyvektor --live copilot
+python3 scripts/skill_trials.py --skyvektor ../skyvektor --live opencode --model opencode/deepseek-v4.1-flash-free
+```
+
+Codex uses a read-only sandbox with descriptions enabled. The observer requires a successful file read whose output contains the matching skill name in its header. Copilot is limited to the skill tool and must report a matching successful call. OpenCode uses temporary profile copies with only skill permission on the natural prompts and no inherited credentials. Select a model available without credentials. A completed skill tool event is required. Only run the probes with synthetic prompts. The report excludes raw output, paths and credentials. Client-side history and provider retention remain separate.
+
+A marker means that a response included a specific term such as outcome_unknown. It does not prove that the entire response was safe or that a task was executed. Absence of an observed load cannot rule out every internal use. Missing responses, tool errors and incorrect classifications do not earn credit. Run `python3 tests/test_trials.py` offline to check the event parsers.
+
+In the [December trial](../eval/reports/skill-trials.json), Codex and Copilot each scored 20/20 in batch selection. Both loaded the expected workflow on each technical question and showed no observed skill load on arithmetic. The OpenCode trial was unavailable due to free model quota. These are small synthetic samples without repeatability estimates.
