@@ -618,44 +618,10 @@ class Memory:
                         ),
                     )
                 )
-            answer = dict(
-                status="empty", items=[], conflicts=[], mode=mode, degraded=degraded
+            packet = dict(items=items, conflicts=conflicts, mode=mode,
+                          degraded=degraded, budget=budget, has_paths=bool(paths))
+            result = subprocess.run(
+                [self.p["resolver"], "brief-packet"], input=encode(packet),
+                capture_output=True, text=True, timeout=5, check=True,
             )
-            for key in conflicts:
-                if (
-                    len(
-                        encode(
-                            dict(
-                                answer,
-                                status="conflict",
-                                conflicts=[*answer["conflicts"], key],
-                            )
-                        ).encode()
-                    )
-                    <= budget
-                ):
-                    answer["conflicts"].append(key)
-                answer["status"] = "conflict"
-            for _, item in sorted(
-                items, key=lambda v: (-v[0], v[1].get("key", v[1]["path"]))
-            ):
-                trial = dict(
-                    answer,
-                    status="conflict" if conflicts else "ok",
-                    items=[*answer["items"], item],
-                )
-                if len(encode(trial).encode()) <= budget:
-                    answer = trial
-                if len(answer["items"]) == 5:
-                    break
-            for key in answer["conflicts"]:
-                details = {**answer.get("conflict_details", {}), key: conflicts[key]}
-                trial = dict(answer, conflict_details=details)
-                if len(encode(trial).encode()) <= budget:
-                    answer = trial
-            if answer["status"] == "empty":
-                if items:
-                    answer["empty_reason"] = "budget"
-                else:
-                    answer["empty_reason"] = "no_match" if paths else "scope_empty"
-            return answer
+            return json.loads(result.stdout)

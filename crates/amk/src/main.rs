@@ -1,6 +1,7 @@
 //! Resolve one scoped decision at two points in time from JSON on stdin.
 mod backend;
 mod binding;
+mod brief;
 mod client_profile;
 mod launcher;
 mod mcp;
@@ -179,6 +180,11 @@ fn resolve(request: &Request, range: bool) -> Result<Value, &'static str> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if args == ["brief-packet"] {
+        let input: brief::Candidates = serde_json::from_reader(std::io::stdin().lock())?;
+        println!("{}", input.packet());
+        return Ok(());
+    }
     if args != ["resolve"] && args != ["timeline"] {
         return launcher::dispatch(&args, &std::env::current_exe()?);
     }
