@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       - name: Check audit logic and reviewed catalogs
         run: |
-          python3 tests/test_skill_audit.py
+          cargo test --locked -p amk-setup --bin amk-skill-audit
           cargo run --quiet --locked -p amk-setup --bin amk-skill-audit -- --skyvektor "$SKYVEKTOR_ROOT"
           cat target/skill-audit/review.md >> "$GITHUB_STEP_SUMMARY"
           git -C "$SKYVEKTOR_ROOT" rev-parse HEAD > target/skill-audit/skyvektor-commit.txt

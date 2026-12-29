@@ -1,76 +1,20 @@
 //! Audit reviewed skill evidence without credentials or hosted model calls.
+use amk_setup::suite::{cases, digest, hashes, probes, Cases};
 use amk_setup::{catalog, Pack};
 use anyhow::{ensure, Context, Result};
 use chrono::{NaiveDate, Utc};
 use clap::Parser;
 use regex::Regex;
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs, io,
+    fs,
     path::{Path, PathBuf},
 };
-type Cases = Vec<(String, String, String)>;
 type Finding = (String, String, String);
 const CLIENTS: [&str; 3] = ["codex", "copilot", "opencode"];
-fn probes() -> Vec<(String, String, String, String)> {
-    serde_json::from_str(include_str!("../../../../eval/skill-probes.json")).unwrap()
-}
 fn read(path: &Path) -> Result<Value> {
     Ok(serde_json::from_slice(&fs::read(path)?)?)
-}
-fn cases(root: &Path, prefix: &str, pack: &Pack) -> Result<Cases> {
-    let routes: indexmap::IndexMap<String, String> =
-        serde_json::from_slice(&fs::read(root.join("eval/skill-routes.json"))?)?;
-    let mut names: BTreeSet<_> = pack.keys().cloned().collect();
-    names.insert("none".into());
-    ensure!(
-        names == routes.keys().cloned().collect()
-            && routes.values().collect::<BTreeSet<_>>().len() == routes.len(),
-        "invalid routing cases"
-    );
-    routes
-        .into_iter()
-        .enumerate()
-        .map(|(i, (name, prompt))| {
-            ensure!(
-                !prompt.trim().is_empty()
-                    && prompt.chars().count() <= 512
-                    && !pack.keys().any(|n| prompt.to_lowercase().contains(n)),
-                "invalid case prompt"
-            );
-            Ok((format!("{prefix}-{}", i + 1), prompt, name))
-        })
-        .collect()
-}
-fn digest(cases: &Cases) -> String {
-    // Historical fingerprints use default Python JSON formatting and escaped Unicode.
-    fn encode(v: &Value) -> String {
-        if let Some(a) = v.as_array() {
-            return format!("[{}]", a.iter().map(encode).collect::<Vec<_>>().join(", "));
-        }
-        let mut out = String::new();
-        for c in v.to_string().chars() {
-            if (' '..='~').contains(&c) {
-                out.push(c)
-            } else {
-                for unit in c.encode_utf16(&mut [0; 2]) {
-                    out += &format!("\\u{unit:04x}");
-                }
-            }
-        }
-        out
-    }
-    format!(
-        "{:x}",
-        Sha256::digest(encode(&json!([cases, probes()])).as_bytes())
-    )
-}
-fn hashes(pack: &Pack) -> BTreeMap<&str, &str> {
-    pack.iter()
-        .map(|(n, (_, h))| (n.as_str(), h.as_str()))
-        .collect()
 }
 fn mapping(cases: &Cases) -> BTreeMap<String, String> {
     cases
@@ -315,33 +259,9 @@ struct Args {
     capture: Option<PathBuf>,
     #[arg(long)]
     measured: Option<NaiveDate>,
-    #[arg(long, hide = true)]
-    evaluate: Option<String>,
 }
 fn main() -> Result<()> {
     let args = Args::parse();
-    if let Some(action) = args.evaluate {
-        let d: Value = serde_json::from_reader(io::stdin().lock())?;
-        let v = if action == "render" {
-            json!(render(&d)?)
-        } else {
-            let pack: Pack = serde_json::from_value(d["pack"].clone())?;
-            let cases: Cases = serde_json::from_value(d["cases"].clone())?;
-            let day = text(&d, "date")?.parse()?;
-            if action == "capture" {
-                capture(&d["trial"], &pack, &cases, day)?
-            } else {
-                audit(
-                    &pack,
-                    &cases,
-                    d["records"].as_array().context("missing records")?,
-                    day,
-                )?
-            }
-        };
-        println!("{v}");
-        return Ok(());
-    }
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()?;
@@ -386,4 +306,84 @@ fn main() -> Result<()> {
         print!("{body}");
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn capture_redacts_and_audit_checks_age_probes_paths_and_hashes() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let root = temp.path();
+        let folder = root.join("skills/amk-guide");
+        fs::create_dir_all(&folder)?;
+        let body = "---\nname: amk-guide\ndescription: \"Check scope\"\n---\nUse tools/missing.py";
+        fs::write(folder.join("SKILL.md"), body)?;
+        let pack: Pack = [("amk-guide".into(), (folder, "a".into()))].into();
+        let routes = vec![("route".into(), "question".into(), "amk-guide".into())];
+        let day = "2026-12-29".parse()?;
+        let data = json!({"status":"complete","client":"codex","suite":digest(&routes),"skills":{"amk-guide":"a"},"private":"private-marker","selection":[{"id":"route","expected":"amk-guide","selected":"none","passed":true}],"probes":probes().into_iter().map(|(key,_,name,_)|json!({"id":key,"expected":name,"response":true,"marker":true,"activation_match":true})).collect::<Vec<_>>()});
+        let sample = capture(&data, &pack, &routes, day)?;
+        assert!(!sample.to_string().contains("private-marker"));
+        let check = |v: &Value| audit(&pack, &routes, std::slice::from_ref(v), day);
+        let report = check(&sample)?;
+        assert_eq!(report["clients"]["codex"]["passed"], probes().len());
+        assert!(report["unmeasured"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("copilot")));
+        assert!(report["findings"].as_array().unwrap().contains(&json!([
+            "miss",
+            "amk-guide",
+            "codex / route"
+        ])));
+        assert!(render(&report)?.contains("missing.py"));
+        fs::create_dir(root.join("tools"))?;
+        fs::write(root.join("tools/missing.py"), "")?;
+        assert!(!render(&check(&sample)?)?.contains("missing.py"));
+        for (field, kind) in [("marker", "marker"), ("activation_match", "activation")] {
+            let mut changed = data.clone();
+            changed["probes"][0][field] = json!(false);
+            let mut rec = capture(&changed, &pack, &routes, day)?;
+            assert!(check(&rec)?["findings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r[0] == kind));
+            rec["scores"]["lost"] = json!(true);
+            assert!(check(&rec).is_err());
+        }
+        for (k, v) in [
+            ("suite", json!("old")),
+            ("skills", json!({})),
+            ("date", json!("2026-11-28")),
+        ] {
+            let mut rec = sample.clone();
+            rec[k] = v;
+            assert_eq!(check(&rec)?["clients"]["codex"], json!({"status":"stale"}));
+        }
+        let other = root.join("skills/amk-other");
+        fs::create_dir(&other)?;
+        fs::write(other.join("SKILL.md"), body)?;
+        let mut both = pack.clone();
+        both.insert("amk-other".into(), (other, "b".into()));
+        let empty = audit(&both, &routes, &[], day)?;
+        assert!(empty["findings"].as_array().unwrap().contains(&json!([
+            "overlap",
+            "amk-guide",
+            "amk-other (100%)"
+        ])));
+        assert_eq!(empty["usage"], "unmeasured");
+        for (k, v) in [
+            ("client", json!("unexpected")),
+            ("status", json!("incomplete")),
+            ("probes", json!([])),
+            ("skills", json!({})),
+        ] {
+            let mut invalid = data.clone();
+            invalid[k] = v;
+            assert!(capture(&invalid, &pack, &routes, day).is_err());
+        }
+        Ok(())
+    }
 }

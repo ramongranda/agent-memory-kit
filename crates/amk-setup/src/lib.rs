@@ -1,4 +1,5 @@
 //! Validate and synchronize the curated skill packs across local client profiles.
+pub mod suite;
 use anyhow::{bail, ensure, Context, Result};
 use sha2::{Digest, Sha256};
 use std::{
@@ -182,4 +183,54 @@ pub fn sync(pack: &Pack, roots: &[PathBuf], action: &str) -> Result<usize> {
         }
     }
     Ok(count)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn profile_roundtrip_and_preflight_preserve_local_content() -> Result<()> {
+        let tmp = tempfile::tempdir()?;
+        let root = tmp.path();
+        let pack = catalog(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."), "amk")?;
+        for (name, (src, _)) in &pack {
+            let dir = root.join("skills").join(name);
+            fs::create_dir_all(dir.join("agents"))?;
+            for f in FILES {
+                fs::copy(src.join(f), dir.join(f))?;
+            }
+        }
+        let roots: Vec<_> = (0..4)
+            .map(|i| root.join(format!("client{i}/skills")))
+            .collect();
+        let source = || catalog(root, "amk");
+        let run = |action| sync(&source()?, &roots, action);
+        let foreign = roots[3].join("amk-recipes");
+        fs::create_dir_all(&foreign)?;
+        for action in ["install", "update", "remove"] {
+            assert!(run(action).is_err());
+            assert!(!roots[0].exists());
+        }
+        fs::remove_dir(&foreign)?;
+        assert_eq!(run("install")?, 36);
+        assert_eq!(run("install")?, 0);
+        assert_eq!(run("check")?, 0);
+        let file = root.join("skills/amk-guide/SKILL.md");
+        let text = fs::read_to_string(&file)?;
+        fs::write(&file, format!("{text}\nReviewed revision.\n"))?;
+        assert!(run("check").is_err());
+        assert_eq!(run("update")?, 4);
+        assert_eq!(run("remove")?, 36);
+        assert_eq!(run("remove")?, 0);
+        run("install")?;
+        let local = roots[3].join("amk-guide/SKILL.md");
+        fs::write(&local, "custom")?;
+        for action in ["check", "update", "remove"] {
+            assert!(run(action).is_err());
+            assert_eq!(fs::read_to_string(&local)?, "custom");
+        }
+        fs::write(&file, text.replace("name: amk-guide", "name: other"))?;
+        assert!(source().is_err());
+        Ok(())
+    }
 }

@@ -44,15 +44,15 @@ Use the canonical name in the client's skill selector. In Codex try `$amk-recall
 
 Follow the [runtime contract](scoped-memory.md). Keep a failing example, an authorized success and a counterexample for each proposed revision. Use installed ECC eval-harness for scoring and verification-loop for final checks. If desktop effects matter, use the SkyVektor mock with a fresh session. Treat a repeated success as a proposal for a human-reviewed change. Never promote note text directly to installed instructions.
 
-Run `python3 tests/test_skills.py` for isolated install, update, conflict and removal checks. The discovery probe starts no model turn. Record client version, selected skill, observed tool use and side effects separately when running a behavioral evaluation. A reported skill name alone does not demonstrate correct use.
+Run `cargo test --locked -p amk-setup --lib` for isolated install, update, conflict and removal checks. The discovery probe starts no model turn. Record client version, selected skill, observed tool use and side effects separately when running a behavioral evaluation. A reported skill name alone does not demonstrate correct use.
 
 ## Measure selection in Spanish
 
-Run `python3 scripts/evaluate_skills.py --skyvektor ../skyvektor` to validate the two catalogs and their synthetic cases locally. Omit the SkyVektor argument to use only AMK cases. Each pack owns one Spanish request per skill and one unrelated request in eval/skill-routes.json. Freeze the prompts before comparing revisions.
+Run `cargo run --locked -p amk-setup --bin amk-evaluate-skills -- selection --skyvektor ../skyvektor` to validate the two catalogs and their synthetic cases locally. Omit the SkyVektor argument to use only AMK cases. Each pack owns one Spanish request per skill and one unrelated request in eval/skill-routes.json. Freeze the prompts before comparing revisions.
 
 After reviewing the prompts, add `--live-codex` to send one request per case to the configured Codex service. This uses the current login and consumes quota. It checks the installed Codex copies first, then starts a fresh ephemeral read-only session per prompt with shell and subagent tools disabled. The classifier receives a request without the expected name. A tool attempt or client failure stops the run. The JSON report includes a digest, planned count and sanitized decisions. Missing, malformed or incorrect selections return nonzero. Keep reports in target and check that all planned rows ran.
 
-The instruction explicitly asks for a skill name or none. This measures selection from a catalog. Spontaneous activation during an unrestricted task and correct execution need separate observations. Do not rank clients or infer reliability from one run. Keep held-out prompts for future evaluations. Only synthetic tests belong in this corpus. Run `python3 tests/test_routes.py` for offline grading checks.
+The instruction explicitly asks for a skill name or none. This measures selection from a catalog. Spontaneous activation during an unrestricted task and correct execution need separate observations. Do not rank clients or infer reliability from one run. Keep held-out prompts for future evaluations. Only synthetic tests belong in this corpus. Run `cargo test --locked -p amk-setup --bin amk-evaluate-skills` for offline grading checks.
 
 For a controlled comparison, repeat the same live run with `--with-descriptions`. This passes `--disable omit_skill_descriptions` only to the test process. Compare the digest and row IDs between runs, and record the client version separately. The flag does not change the user's persistent profile. A client that omits descriptions may confuse historical reconstruction with comparing two conflicting current decisions. When no timeline is requested use amk-correction for those conflicts.
 
@@ -60,17 +60,17 @@ In the [29 December selection trial](../eval/reports/skill-selection.json), Code
 
 ## Observe skill use in client sessions
 
-Use the [client trial driver](../scripts/skill_trials.py) only with reviewed synthetic cases and installed profiles. Each live trial can use provider quota. It submits a single ordered batch of twenty classification requests, then four separate ordinary questions. The questions ask about a lost reply, conflicting decisions, a mock workflow variant and unrelated arithmetic. No probe asks for a skill by name. Batch results are not directly comparable with the one-session-per-case trial.
+Use the [client trial driver](../crates/amk-setup/src/bin/amk-evaluate-skills.rs) only with reviewed synthetic cases and installed profiles. Each live trial can use provider quota. It submits a single ordered batch of twenty classification requests, then four separate ordinary questions. The questions ask about a lost reply, conflicting decisions, a mock workflow variant and unrelated arithmetic. No probe asks for a skill by name. Batch results are not directly comparable with the one-session-per-case trial.
 
 ```sh
-python3 scripts/skill_trials.py --skyvektor ../skyvektor --live codex
-python3 scripts/skill_trials.py --skyvektor ../skyvektor --live copilot
-python3 scripts/skill_trials.py --skyvektor ../skyvektor --live opencode --model opencode/deepseek-v4.1-flash-free
+cargo run --locked -p amk-setup --bin amk-evaluate-skills -- trial --skyvektor ../skyvektor --live codex
+cargo run --locked -p amk-setup --bin amk-evaluate-skills -- trial --skyvektor ../skyvektor --live copilot
+cargo run --locked -p amk-setup --bin amk-evaluate-skills -- trial --skyvektor ../skyvektor --live opencode --model opencode/deepseek-v4.1-flash-free
 ```
 
 Codex uses a read-only sandbox with descriptions enabled. The observer requires a successful file read whose output contains the matching skill name in its header. Copilot is limited to the skill tool and must report a matching successful call. OpenCode uses temporary profile copies with only skill permission on the natural prompts and no inherited credentials. Select a model available without credentials. If OpenCode reports the free usage limit, AMK stops the client retry loop and returns `reason=quota_exhausted`. The report excludes diagnostic logs. A genuine time limit returns `reason=timeout`. Neither result qualifies as scored evidence. Use `cargo run --locked -p amk-setup --bin amk-check-skills -- opencode --skyvektor ../skyvektor` to check discovery offline and repeat the live trial when quota is available. A completed skill tool event is required. Only run the probes with synthetic prompts. The report excludes raw output, paths and credentials. Client-side history and provider retention remain separate.
 
-A marker means that a response included a specific term such as outcome_unknown. It does not prove that the entire response was safe or that a task was executed. Absence of an observed load cannot rule out every internal use. Missing responses, tool errors and incorrect classifications do not earn credit. Run `python3 tests/test_trials.py` offline to check the event parsers.
+A marker means that a response included a specific term such as outcome_unknown. It does not prove that the entire response was safe or that a task was executed. Absence of an observed load cannot rule out every internal use. Missing responses, tool errors and incorrect classifications do not earn credit. Run `cargo test --locked -p amk-setup --bin amk-evaluate-skills` offline to check the event parsers.
 
 In the [December trial](../eval/reports/skill-trials.json), Codex and Copilot each scored 20/20 in batch selection. Both loaded the expected workflow on each technical question and showed no observed skill load on arithmetic. The OpenCode trial was unavailable due to free model quota. These are small synthetic samples without repeatability estimates.
 
@@ -103,8 +103,8 @@ From AMK, run a live trial before editing the reviewed skill. Save its JSON even
 
 ```sh
 mkdir -p target
-python3 scripts/skill_trials.py --skyvektor ../skyvektor --live codex > target/before.json
-python3 scripts/skill_trials.py --skyvektor ../skyvektor --live codex --baseline target/before.json > target/after.json
+cargo run --locked -p amk-setup --bin amk-evaluate-skills -- trial --skyvektor ../skyvektor --live codex > target/before.json
+cargo run --locked -p amk-setup --bin amk-evaluate-skills -- trial --skyvektor ../skyvektor --live codex --baseline target/before.json > target/after.json
 ```
 
 `comparison` reports changed skills, paired totals, gains and regressions. Any lost case takes precedence over gains. Missing responses, incomplete runs and mismatched suites, clients, model labels or catalogs cannot establish an improvement. Pin `--model` for reproducibility. Copilot trials also compare a digest of the models observed per request. A missing model event makes a run incomplete. When explicit selection is unavailable, use `--expect-model NAME` with Copilot to reject calls routed to another model. Other clients can change their default model without detection. Repeat trials to estimate variability. A single comparison measures routing, observed skill activation and required answer markers. Test actual operations separately and obtain human approval before adoption.

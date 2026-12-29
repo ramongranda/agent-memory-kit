@@ -19,10 +19,7 @@ jobs:
       - name: Validate skill catalog and profile lifecycle
         run: |
           cargo run --locked -p amk-setup --bin amk-skills -- validate
-          python3 tests/test_skills.py
-          python3 tests/test_routes.py
-          python3 tests/test_trials.py
-          python3 tests/test_skill_audit.py
+          cargo test --locked -p amk-setup
 
       - name: Run full installer in a disposable Ubuntu runner
         run: bash tests/installer-smoke.sh
