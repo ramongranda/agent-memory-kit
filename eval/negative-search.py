@@ -40,10 +40,10 @@ async def check(base):
     async def historical():
         return await mem.brief("needle", known_at="2026-03-01T12:00:00Z")
 
-    assert (await historical())["status"] == "empty" and not calls
+    assert (await historical())["empty_reason"] == "scope_empty" and not calls
     note = scoped / "local.md"
     note.write_text("plain legacy text")
-    assert (await historical())["status"] == "empty" and not calls
+    assert (await historical())["empty_reason"] == "no_match" and not calls
     assert (await mem.brief("needle"))["status"] == "empty" and calls == ["bm_search"]
     for body in ["<!-- amk:revision -->", "<!-- amk:recipe -->", "x" * 524289]:
         calls.clear()
@@ -52,7 +52,7 @@ async def check(base):
     mem.p["mode"] = "hybrid"
     note.unlink()
     calls.clear()
-    assert not (await historical())["items"] and calls == ["bm_search"]
+    assert (await historical())["empty_reason"] == "scope_empty" and calls == ["bm_search"]
 
 
 with tempfile.TemporaryDirectory() as tmp:

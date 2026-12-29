@@ -63,8 +63,24 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     created = cli("record", original)
     assert created["status"] == "created"
     assert cli("record", original)["status"] == "unchanged"
-    item = cli("brief", dict(task="header"))["items"][0]
-    assert item["text"] == original["text"]
+
+    def brief_both(query):
+        packet = cli("brief", query)
+        mcp_packet = json.loads(
+            run([python, ROOT / "eval/mcp_client.py", "brief"], query)
+        )
+        assert mcp_packet == packet
+        return packet
+
+    small = brief_both(dict(task="header", budget=128))
+    assert small["status"] == "empty" and small["empty_reason"] == "budget"
+    assert len(json.dumps(small, separators=(",", ":")).encode()) <= 128
+    large = brief_both(dict(task="header", budget=1200))
+    assert large["status"] == "ok" and "empty_reason" not in large
+    item = large["items"][0]
+    assert (item["text"], item["source"]) == (original["text"], original["source"])
+    miss = brief_both(dict(task="qxzjvplk", budget=128))
+    assert miss["status"] == "empty" and miss["empty_reason"] == "no_match"
     changed = dict(
         original, text="Use AtlasNew", op=str(uuid.uuid4()), base=item["checksum"]
     )

@@ -684,7 +684,12 @@ class Memory:
                 and (not paths or (historical and not self.history_possible(paths)))
             ):
                 return dict(
-                    status="empty", items=[], conflicts=[], mode=mode, degraded=[]
+                    status="empty",
+                    items=[],
+                    conflicts=[],
+                    mode=mode,
+                    degraded=[],
+                    empty_reason="no_match" if paths else "scope_empty",
                 )
             try:
                 result = await call(
@@ -847,4 +852,9 @@ class Memory:
                 trial = dict(answer, conflict_details=details)
                 if len(encode(trial).encode()) <= budget:
                     answer = trial
+            if answer["status"] == "empty":
+                if items:
+                    answer["empty_reason"] = "budget"
+                else:
+                    answer["empty_reason"] = "no_match" if paths else "scope_empty"
             return answer
