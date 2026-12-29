@@ -13,6 +13,7 @@ from pathlib import Path
 OUTCOMES = ("reused", "repeated-correction", "obsolete", "no-match")
 
 
+CLIENTS = ("codex", "copilot", "other")
 EMPTY_REASONS = ("scope_empty", "no_match", "budget", "unknown")
 
 
@@ -29,8 +30,10 @@ def initialize(db):
         db.execute("INSERT INTO periods(id,start,end) SELECT id,start,end FROM window")
         db.execute("ALTER TABLE events ADD COLUMN period_id INTEGER NOT NULL DEFAULT 1")
         db.execute("DROP TABLE window")
-    if "empty_reason" not in {row[1] for row in db.execute("PRAGMA table_info(events)")}:
-        db.execute("ALTER TABLE events ADD COLUMN empty_reason TEXT")
+    columns = {row[1] for row in db.execute("PRAGMA table_info(events)")}
+    for column in ("empty_reason", "writer", "reader"):
+        if column not in columns:
+            db.execute(f"ALTER TABLE events ADD COLUMN {column} TEXT")
     db.execute("CREATE INDEX IF NOT EXISTS events_by_period ON events(period_id)")
 
 
@@ -45,7 +48,11 @@ def main():
     event.add_argument("outcome", choices=OUTCOMES)
     event.add_argument("event_id", type=uuid.UUID)
     event.add_argument("--empty-reason", choices=EMPTY_REASONS)
+    event.add_argument("--writer", choices=CLIENTS)
+    event.add_argument("--reader", choices=CLIENTS)
     args = parser.parse_args()
+    if args.action == "log" and (args.writer or args.reader) and args.outcome != "reused":
+        parser.error("--writer and --reader apply only to reused")
     if args.action == "log" and args.empty_reason is not None and args.outcome != "no-match":
         parser.error("--empty-reason applies only to no-match")
     root = subprocess.check_output(
@@ -99,13 +106,13 @@ def main():
                 parser.error("observation window has ended")
             reason = None if args.empty_reason == "unknown" else args.empty_reason
             previous = db.execute(
-                "SELECT outcome,period_id,empty_reason FROM events WHERE id=?", (str(args.event_id),)
+                "SELECT outcome,period_id,empty_reason,writer,reader FROM events WHERE id=?", (str(args.event_id),)
             ).fetchone()
-            if previous and previous != (args.outcome, period_id, reason):
-                parser.error("event already recorded with another outcome, period or reason")
+            if previous and previous != (args.outcome, period_id, reason, args.writer, args.reader):
+                parser.error("event already recorded with different event details")
             db.execute(
-                "INSERT OR IGNORE INTO events(id,outcome,observed,period_id,empty_reason) VALUES(?,?,?,?,?)",
-                (str(args.event_id), args.outcome, now.isoformat(), period_id, reason),
+                "INSERT OR IGNORE INTO events(id,outcome,observed,period_id,empty_reason,writer,reader) VALUES(?,?,?,?,?,?,?)",
+                (str(args.event_id), args.outcome, now.isoformat(), period_id, reason, args.writer, args.reader),
             )
         counts = dict.fromkeys(OUTCOMES, 0)
         counts.update(
@@ -117,6 +124,14 @@ def main():
             "WHERE period_id=? AND outcome='no-match' GROUP BY empty_reason",
             (period_id,),
         ))
+        reuse_directions = {"unattributed": 0}
+        for writer, reader, count in db.execute(
+            "SELECT writer, reader, count(*) FROM events "
+            "WHERE period_id=? AND outcome='reused' GROUP BY writer, reader",
+            (period_id,),
+        ):
+            direction = f"{writer or 'unknown'}->{reader or 'unknown'}" if writer or reader else "unattributed"
+            reuse_directions[direction] = count
         report = dict(
             period=period_id,
             status="active" if active else "closed",
@@ -128,6 +143,7 @@ def main():
             ).fetchone()[0],
             counts=counts,
             empty_reasons=empty_reasons,
+            reuse_directions=reuse_directions,
         )
         if args.action == "close":
             if active:
