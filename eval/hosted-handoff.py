@@ -16,14 +16,18 @@ from pathlib import Path
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
+    auth = parser.add_mutually_exclusive_group()
+    auth.add_argument(
+        "--web-profiles",
+        type=Path,
+        help="reuse browser authorization from the codex/ and copilot/ subdirectories",
+    )
+    auth.add_argument(
         "--prompt",
         action="store_true",
         help="prompt privately for missing laboratory credentials",
     )
-    parser.add_argument(
-        "--credential-stdin", action="store_true", help=argparse.SUPPRESS
-    )
+    auth.add_argument("--credential-stdin", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     missing = [
         name
@@ -31,7 +35,7 @@ def main():
         if not shutil.which(name)
     ]
     if missing:
-        if args.credential_stdin:
+        if args.credential_stdin or args.web_profiles:
             parser.error(
                 "required lab clients are missing; reinstall the runtime after installing both clients"
             )
@@ -58,7 +62,15 @@ def main():
             warnings.simplefilter("error", getpass.GetPassWarning)
             key = key or getpass.getpass("OpenAI lab API key: ")
             token = token or getpass.getpass("GitHub Copilot lab token: ")
-    if not key or not token:
+    if args.web_profiles:
+        args.web_profiles = args.web_profiles.expanduser().resolve()
+        if not all(
+            (args.web_profiles / name).is_dir() for name in ("codex", "copilot")
+        ):
+            parser.error(
+                "browser client profiles unavailable; create and sign in to a dedicated pair first"
+            )
+    elif not key or not token:
         print("not_run: dedicated lab credentials required")
         return
     with tempfile.TemporaryDirectory(prefix="amk-hosted-") as tmp:
@@ -113,30 +125,76 @@ def main():
             )
         )
         env["PATH"] = real_path
-        codex_env = dict(CODEX_HOME=profiles["codex"])
-        run("codex", "login", "--with-api-key", extra=codex_env, stdin=key + "\n")
+        desktop = {}
+        if args.web_profiles:
+            desktop = {
+                k: os.environ[k]
+                for k in ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR")
+                if k in os.environ
+            }
+            profiles = {
+                name: str(args.web_profiles / name) for name in ("codex", "copilot")
+            }
+        codex_env = dict(desktop, CODEX_HOME=profiles["codex"])
+        copilot_env = dict(desktop, COPILOT_HOME=profiles["copilot"])
+        if not args.web_profiles:
+            run("codex", "login", "--with-api-key", extra=codex_env, stdin=key + "\n")
+            copilot_env["COPILOT_GITHUB_TOKEN"] = token
+
+        # Override the MCP transport for this invocation. Native profiles retain authentication;
+        # all memory reads and writes go to the disposable HOME.
+        lab_args = ["--repo", str(repo), "mcp"]
+        server = dict(
+            command=str(proxy / "amk"),
+            args=lab_args,
+            type="stdio",
+            tools=["amk_brief", "amk_record"],
+            env={"HOME": tmp},
+        )
 
         def agent(client, prompt):
             if client == "codex":
+                overrides = {
+                    "mcp_servers.agent-memory-kit.enabled_tools": [
+                        "amk_brief",
+                        "amk_record",
+                    ],
+                    "mcp_servers.agent-memory-kit.tools.amk_brief.approval_mode": "approve",
+                    "mcp_servers.agent-memory-kit.tools.amk_record.approval_mode": "approve",
+                    "mcp_servers.agent-memory-kit.command": str(proxy / "amk"),
+                    "mcp_servers.agent-memory-kit.args": lab_args,
+                    "mcp_servers.agent-memory-kit.env.HOME": tmp,
+                    "projects." + json.dumps(str(repo)) + ".trust_level": "trusted",
+                }
+                options = [
+                    arg
+                    for k, v in overrides.items()
+                    for arg in ("-c", k + "=" + json.dumps(v))
+                ]
                 return run(
                     "codex",
                     "exec",
+                    "--ephemeral",
                     "--sandbox",
                     "read-only",
                     "--skip-git-repo-check",
+                    *options,
                     prompt,
                     extra=codex_env,
                 )
             return run(
                 "copilot",
                 "-p",
-                prompt,
+                prompt.replace("agent-memory-kit", "lab-handoff"),
                 "--no-ask-user",
                 "--no-auto-update",
-                "--allow-tool=agent-memory-kit",
-                extra=dict(
-                    COPILOT_HOME=profiles["copilot"], COPILOT_GITHUB_TOKEN=token
-                ),
+                "--disable-builtin-mcps",
+                "--disable-mcp-server",
+                "agent-memory-kit",
+                "--additional-mcp-config",
+                json.dumps({"mcpServers": {"lab-handoff": server}}),
+                "--allow-tool=lab-handoff",
+                extra=copilot_env,
             )
 
         for writer, reader in [("codex", "copilot"), ("copilot", "codex")]:

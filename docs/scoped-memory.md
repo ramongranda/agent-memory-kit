@@ -104,6 +104,8 @@ Current queries include changed worktree paths, including both names of a detect
 
 ## Hosted handoff evaluation
 
+`amk web-handoff` reuses browser-authenticated Codex and Copilot pilot profiles with disposable MCP data. Use `--profiles DIRECTORY` to select the parent of a different dedicated profile pair. See the [browser setup and pass criteria](../README.md#repeat-the-handoff-with-browser-authenticated-clients).
+
 `python3 eval/hosted-handoff.py` runs Codex → Copilot and Copilot → Codex in separate clean profiles using two random synthetic decisions. It checks the stored record, the reader's answer and the MCP tool names actually invoked. To enable it, supply dedicated lab credentials through `AMK_LAB_CODEX_API_KEY` and `AMK_LAB_COPILOT_TOKEN`. Alternatively, run `python3 eval/hosted-handoff.py --prompt` in your own interactive terminal and enter the two credentials at the hidden prompts. Without credentials the result is `not_run`. The two independent stdio client tests and CLI registration checks can run locally without hosted credentials.
 
 ## Repository maintenance pilot and query profiling
@@ -119,3 +121,15 @@ mkdir -p out/pilot
 The [pilot results](../eval/reports/repository-pilot.json) record the source commit and each selected file. The backend restarted before each of two rounds. Direct Basic Memory text search and the AMK brief both produced 10/10 correct selections in each round with zero obsolete locations. These are deterministic file-selection tasks, so a hosted reader could behave differently. Counts of real user corrections require observation over time.
 
 The profiler records elapsed time per query for backend search, note reads, the Rust resolver and remaining adapter work. The sample includes answerable and empty queries. Index construction and opening the backend connection are timed separately.
+
+
+## Alternating-order latency comparison
+
+Use a full Git checkout containing baseline commit `8047065`. Both versions receive the same input, resolver, Basic Memory process and open text index. Each query is timed twice in alternating order, balanced across families for each world and time cut. The runner checks both complete response packets and the expected answer or abstention. Query time includes the adapter and the backend calls. The initial import, index build and opening the session are outside those timings.
+
+```bash
+cargo build --locked
+mkdir -p out/paired
+"$(uv tool dir)/basic-memory/bin/python" eval/heldout.py --notes 10000 --paired-latency --out out/paired/latency.json
+python3 eval/report_paired.py out/paired/latency.json
+```

@@ -272,6 +272,13 @@ def main():
     parser = argparse.ArgumentParser(prog="amk")
     parser.add_argument("--repo", default=".")
     sub = parser.add_subparsers(dest="command", required=True)
+    web = sub.add_parser(
+        "web-handoff",
+        help="verify a two-way handoff using browser-authenticated pilot profiles",
+    )
+    web.add_argument(
+        "--profiles", type=Path, default=config_dir() / "field-trial-with-handoff"
+    )
     credentials = sub.add_parser(
         "credentials", help="manage workstation credentials and approved operations"
     )
@@ -310,6 +317,12 @@ def main():
     ):
         sub.add_parser(action)
     args = parser.parse_args()
+    if args.command == "web-handoff":
+        runner = Path(__file__).with_name("hosted-handoff.py")
+        os.execv(
+            sys.executable,
+            [sys.executable, "-I", str(runner), "--web-profiles", str(args.profiles)],
+        )
     if args.command == "credentials":
         binary = Path(__file__).with_name("amk-credentials")
         os.execv(binary, [str(binary), *args.arguments])

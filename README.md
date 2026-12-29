@@ -114,7 +114,27 @@ These profiles register `amk_run_hosted_handoff`. Default scoped profiles expose
 
 Yes, for interactive client sessions. Run `codex login` or `copilot login --web-flow`, choose the intended account in the provider's page and approve the request. The client receives the authorization from its provider. The kit does not read browser cookies, saved passwords or browser profiles. Codex also supports ChatGPT sign-in, and Copilot CLI supports device-code login for remote terminals. Check the client's credential-store settings on the target machine. GitHub documents a plaintext fallback when a system credential store is unavailable. [Codex authentication](https://developers.openai.com/codex/auth/) · [Copilot CLI login](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)
 
-Browser sign-in authorizes the individual CLI. It does not populate the kit's lab entries or create an OpenAI API key. For the broker-backed live handoff, enroll the two dedicated credentials above. For a one-time lab run, `python3 eval/hosted-handoff.py --prompt` prompts privately without persisting the entries in the broker.
+### Repeat the handoff with browser-authenticated clients
+
+Once both dedicated pilot profiles are signed in, run:
+
+```bash
+amk web-handoff
+```
+
+On a new workstation, first generate the profile pair from a bound repository and sign in once through each provider. The default profile directory is shown below. If you already have this pair, reuse it.
+
+```bash
+pilot="$HOME/.config/agent-memory-kit/field-trial-with-handoff"
+amk client-profile "$pilot"
+env CODEX_HOME="$pilot/codex" codex login
+env COPILOT_HOME="$pilot/copilot" copilot login --web-flow
+amk web-handoff
+```
+
+For another dedicated pair, run `amk web-handoff --profiles /absolute/path/to/pair`. The command retains the native authentication in each client. It creates a disposable repository and vault and grants the lab server's read and record tools for this invocation. Each client writes one random decision. The verifier traces the MCP tool names and checks the value actually returned by the other client. A successful run prints `pass: codex to copilot` and `pass: copilot to codex`. The installed command passed in both directions on the pilot workstation. Browser approval and provider access are needed again if a native session expires.
+
+For the independent broker-backed handoff, enroll the two dedicated credentials as described above. For a one-time key-based run, `python3 eval/hosted-handoff.py --prompt` accepts them privately.
 
 ## Field pilot and search diagnostics
 
@@ -136,7 +156,7 @@ mkdir -p out
 "$(uv tool dir)/basic-memory/bin/python" eval/heldout.py --notes 10000 --profile --backend-trace --out out/trace.json
 ```
 
-The isolated credential test uses two private D-Bus sessions and a throwaway GNOME keyring. Run `cargo build --locked -p amk-credentials && python3 eval/credential-keyring.py` on a machine with `dbus-run-session` and `gnome-keyring-daemon`. It verifies rotation, persistence across a service restart and delivery through the private pipe using synthetic credentials. A real hosted handoff requires successful enrollment and both provider accounts. [Measured search and broker results](eval/reports/validation.md#scoped-negative-search-shortcut)
+The isolated credential test uses two private D-Bus sessions and a throwaway GNOME keyring. Run `cargo build --locked -p amk-credentials && python3 eval/credential-keyring.py` on a machine with `dbus-run-session` and `gnome-keyring-daemon`. It verifies rotation, persistence across a service restart and delivery through the private pipe using synthetic credentials. A broker-backed hosted handoff requires successful enrollment. The browser-backed command uses the two authenticated client profiles. [Measured search and broker results](eval/reports/validation.md#scoped-negative-search-shortcut)
 
 ## Client support
 

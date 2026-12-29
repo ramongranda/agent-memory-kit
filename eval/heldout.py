@@ -151,6 +151,11 @@ async def replay(args, backend, root):
     start = time.monotonic()
     async with session_owner.session() as call:
         cold = time.monotonic() - start
+        if args.paired_latency:
+            from paired_latency import compare
+
+            result = await compare(root, ROOT, profile, scopes, call, Memory, stamp)
+            return dict(seed=args.seed, notes=args.notes, **result)
         for worlds in scopes:
             group = dict.fromkeys(paired, 0)
             complete = True
@@ -267,9 +272,26 @@ if __name__ == "__main__":
         action="store_true",
         help="time internal backend phases after retrieval measurements",
     )
+    p.add_argument(
+        "--paired-latency",
+        action="store_true",
+        help="compare two revisions on one index with alternating order",
+    )
     p.add_argument("--seed", type=int, default=9071)
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
+    if args.paired_latency:
+        from paired_latency import BASELINE
+
+        if args.compare or args.profile or args.backend_trace:
+            p.error("--paired-latency is a standalone measurement mode")
+        if subprocess.run(
+            ["git", "-C", str(ROOT), "cat-file", "-e", BASELINE + "^{commit}"],
+            capture_output=True,
+        ).returncode:
+            p.error(
+                "the paired baseline commit is missing; fetch the full repository history"
+            )
     output = args.out.resolve()
     backend = shutil.which("basic-memory")
     if not backend:
