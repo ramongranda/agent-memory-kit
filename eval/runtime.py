@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
         reason="Legacy consumer",
         source="fixture:01",
         op=str(uuid.uuid4()),
-        files=["export.rs"],
+        files=["export.rs", "unchanged.rs"],
     )
     created = cli("record", original)
     assert created["status"] == "created"
@@ -83,8 +83,25 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     assert updated["text"] == changed["text"]
     assert cli("regressions")["checked"] == 1
     (repo / "export.rs").write_text("changed")
-    assert cli("brief", dict(task="header"))["status"] == "conflict"
-    remove = dict(key=item["key"], checksum=updated["checksum"])
+    stale = cli("brief", dict(task="header"))
+    assert stale["status"] == "conflict" and stale["conflicts"] == ["header"]
+    assert stale["conflict_details"]["header"] == dict(
+        reason="changed_files", files=["export.rs"]
+    )
+    compact = cli("brief", dict(task="header", budget=128))
+    assert compact["conflicts"] == ["header"] and "conflict_details" not in compact
+    # Model two applicable revisions in the isolated Markdown history.
+    note = vault / updated["path"]
+    original_note = note.read_text()
+    head = original_note[original_note.rindex("## " + changed["op"]) :]
+    sibling_id = str(uuid.uuid4())
+    note.write_text(original_note + "\n" + head.replace(changed["op"], sibling_id))
+    branches = cli("brief", dict(task="header"))
+    assert branches["conflict_details"]["header"] == dict(
+        reason="competing_revisions", revisions=sorted([changed["op"], sibling_id])
+    )
+    reviewed = cli("review", dict(key=item["key"]))
+    remove = dict(key=item["key"], checksum=reviewed["checksum"])
     assert cli("forget", remove)["status"] == "preview"
     scope = binding["scope"]
     marker = (

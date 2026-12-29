@@ -600,7 +600,7 @@ class Memory:
                     if p.resolve() == p and "<!-- amk:revision -->" in p.read_text()
                 )
             items = legacy_items
-            conflicts = []
+            conflicts = {}
             for key in sorted(candidates):
                 if not KEY.fullmatch(key):
                     continue
@@ -612,19 +612,24 @@ class Memory:
                         degraded.append("invalid-source")
                     continue
                 if resolved["status"] == "conflict" and key in ranks:
-                    conflicts.append(key)
+                    conflicts[key] = dict(
+                        reason="competing_revisions", revisions=resolved["revisions"]
+                    )
                 if resolved["status"] != "ok":
                     continue
                 row = next(r for r in rows if r["id"] == resolved["revision"])
                 anchor = bool(files.intersection(row["files"]))
                 if not anchor and key not in ranks:
                     continue
-                if (
-                    row.get("anchors")
-                    and self.fingerprints(row["anchors"]) != row["anchors"]
-                ):
-                    conflicts.append(key)
-                    continue
+                anchors = row.get("anchors") or {}
+                if anchors:
+                    current = self.fingerprints(anchors)
+                    changed = sorted(
+                        name for name in anchors if anchors[name] != current[name]
+                    )
+                    if changed:
+                        conflicts[key] = dict(reason="changed_files", files=changed)
+                        continue
                 score = (1 / (60 + ranks[key]) if key in ranks else 0) + (
                     1 / 61 if anchor else 0
                 )
@@ -672,4 +677,9 @@ class Memory:
                     answer = trial
                 if len(answer["items"]) == 5:
                     break
+            for key in answer["conflicts"]:
+                details = {**answer.get("conflict_details", {}), key: conflicts[key]}
+                trial = dict(answer, conflict_details=details)
+                if len(encode(trial).encode()) <= budget:
+                    answer = trial
             return answer
