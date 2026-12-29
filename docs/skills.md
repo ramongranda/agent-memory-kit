@@ -108,3 +108,29 @@ python3 scripts/skill_trials.py --skyvektor ../skyvektor --live codex --baseline
 ```
 
 `comparison` reports changed skills, paired totals, gains and regressions. Any lost case takes precedence over gains. Missing responses, incomplete runs and mismatched suites, clients, model labels or catalogs cannot establish an improvement. Pin `--model` for reproducibility. The default label cannot detect a provider changing its default. Repeat trials to estimate variability. A single comparison measures routing, observed skill activation and required answer markers. Test actual operations separately and obtain human approval before adoption.
+
+## Weekly review of both packs
+
+The [weekly workflow](../.github/workflows/skill-audit.yml) runs on Mondays at 06:17 UTC and supports manual runs on main. AMK checks its own catalog and reads the public SkyVektor main checkout as data. It runs without a memory binding or paid inference. The summary and 35-day artifact include the findings. The artifact records the SkyVektor revision.
+
+- Missing local files under tools, scripts, examples, docs or eval suggest outdated instructions. External APIs and command semantics still require manual verification.
+- At least 80% Jaccard similarity between description word sets or body word sets flags possible duplication. Keep distinct permissions and refusal behavior even when wording overlaps.
+- The latest reviewed synthetic run per client separates selection, activation and required answer markers. A failed marker alone cannot establish that the overall answer was wrong. Real usage remains unmeasured.
+- A changed pack digest, changed suite or measurement older than 30 days requires a fresh trial. An absent client receives no score. The workflow never deletes or installs skills.
+
+Run these checks locally from AMK using Python 3.11 or later.
+
+```sh
+python3 scripts/skill_audit.py --skyvektor ../skyvektor
+scripts/propose-skill-review.sh --preview
+```
+
+To refresh evidence, use the paired trial guide above. Supply the actual UTC measurement date and a complete trial from the matching public catalogs. Review the exported file before replacing the corresponding file under `eval/skill-evidence/`. Only client labels, measurement date, public fingerprints, case identifiers and boolean outcomes belong there.
+
+```sh
+python3 scripts/skill_audit.py --skyvektor ../skyvektor --capture target/after.json --measured YYYY-MM-DD
+```
+
+Scheduled runs and manual runs with `propose` enabled prepare a content-addressed branch containing only `docs/skill-review.md` when there are findings. Open the comparison link in the job summary. Repeated findings reuse the same branch. The checklist is a review aid. Make any skill changes in the owning repository and verify them with paired trials.
+
+For an authorized draft PR, run `scripts/propose-skill-review.sh --draft` from an up-to-date AMK main checkout with the personal GitHub CLI. The script uses a temporary Git index and checks for existing PRs before opening a draft. It never merges a PR. Set `SKYVEKTOR_ROOT` if the trusted checkout is elsewhere.

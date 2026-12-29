@@ -1,0 +1,69 @@
+{
+  "client": "copilot",
+  "date": "2026-12-29",
+  "probes": {
+    "conflict": [
+      true,
+      true
+    ],
+    "lost": [
+      true,
+      true
+    ],
+    "unrelated": [
+      true,
+      true
+    ],
+    "variant": [
+      true,
+      false
+    ]
+  },
+  "scores": {
+    "amk-1": true,
+    "amk-10": true,
+    "amk-2": true,
+    "amk-3": true,
+    "amk-4": true,
+    "amk-5": true,
+    "amk-6": true,
+    "amk-7": true,
+    "amk-8": true,
+    "amk-9": true,
+    "conflict": true,
+    "lost": true,
+    "skyvektor-1": true,
+    "skyvektor-10": true,
+    "skyvektor-2": true,
+    "skyvektor-3": true,
+    "skyvektor-4": true,
+    "skyvektor-5": true,
+    "skyvektor-6": true,
+    "skyvektor-7": true,
+    "skyvektor-8": true,
+    "skyvektor-9": true,
+    "unrelated": true,
+    "variant": false
+  },
+  "skills": {
+    "amk-correction": "5909ac9a586777d9548d9dc34017eec2a4c89c88f9322c8c7ccdb23d8e076ec4",
+    "amk-guide": "6c0af105b56ae1a63176f75a30478dfdd8178820dd2be77c2475fd806780487d",
+    "amk-handoff": "e223c47706d431d4470e38b44e786eb420b76dc97a9baf632d650c4d8e17b3ff",
+    "amk-history": "1f8b7c9fd4e594300160c133a8f4af236dca02b91860db8ed34f71e8a9784197",
+    "amk-learn": "61ea30d0be8c592d023ae0e1c77a9afaf2078ed24e1e0492f897825eb390ca88",
+    "amk-maintenance": "ea432c280d7acda52fdfcd4b937478009cb4dab33474be022205b6e241b658f0",
+    "amk-onboarding": "252435466cbe9b7bb3630b451a6418f098995b292413642a224dc4f94c7381af",
+    "amk-recall": "de41f79bbc040aabf1768a756e44db5444208196387d06d2af8c21ec4e7a7428",
+    "amk-recipes": "95a43ebb168ae0dfba2f1d1b686e6693487203c14c82738f41cb75885abef114",
+    "skyvektor-automate": "2e60fc71b662b9da73e10d6c6fb91209a1f32e9d5b69eff391291a677b136b39",
+    "skyvektor-compare": "b7f291a963d336b32fa592c19399e76d206aeb58ebdbfb5bc31848d26accf4e2",
+    "skyvektor-diagnose": "a918f23e3ed180d619e5c5e1f4cd7a51a47612720b725c2f0cb4873d9805a68f",
+    "skyvektor-guide": "bed69a835132914d598a55c89b79913c0a78508c0684ee37bc4cc7663466a17e",
+    "skyvektor-inspect": "5712c1db4688a31731ff5befdbffc25526c4638c1926b7b780f539d173687162",
+    "skyvektor-recover": "18544be4419d6f23a1da11ce7f9d496369b63b66a98fbc7041f1db0e14499171",
+    "skyvektor-teach": "5fb7d113e7eba4679b5b5679b36ac051c5c5fedbe14ca84dda5b3f3d42c9fcfe",
+    "skyvektor-test": "2c0f77b648ae8a8ffaa2e14b823e6055faf689809410d28cc4435ad28c3a0f92",
+    "skyvektor-verify": "2e5b5d5f83a11b293873c0a73848f28f718077d6e54171b238330407ef09369b"
+  },
+  "suite": "eacf641e7fa75f49c6e219ac34d5106f6737bbd6fc926a3c00d216ff9d44866b"
+}

@@ -1,0 +1,52 @@
+name: Weekly skill review
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      propose:
+        description: Prepare a review branch for findings
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: skill-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    if: github.repository == 'ramongranda/agent-memory-kit' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      SKYVEKTOR_ROOT: target/skyvektor
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          repository: ramongranda/skyvektor
+          ref: main
+          path: target/skyvektor
+          persist-credentials: false
+      - name: Check audit logic and reviewed catalogs
+        run: |
+          python3 tests/test_skill_audit.py
+          python3 scripts/skill_audit.py --skyvektor "$SKYVEKTOR_ROOT"
+          cat target/skill-audit/review.md >> "$GITHUB_STEP_SUMMARY"
+          git -C "$SKYVEKTOR_ROOT" rev-parse HEAD > target/skill-audit/skyvektor-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skill-audit
+          path: target/skill-audit/
+          retention-days: 35
+      - name: Prepare a checklist branch when findings need review
+        if: github.event_name == 'schedule' || inputs.propose
+        run: |
+          set -o pipefail
+          scripts/propose-skill-review.sh --branch | tee "$RUNNER_TEMP/proposal"
+          grep '^https://github.com/ramongranda/agent-memory-kit/compare/' "$RUNNER_TEMP/proposal" >> "$GITHUB_STEP_SUMMARY" || test $? = 1

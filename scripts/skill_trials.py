@@ -222,29 +222,32 @@ def run(client, pack, cases, runner):
     }
 
 
+def suite_digest(cases):
+    return hashlib.sha256(json.dumps([cases, PROBES]).encode()).hexdigest()
+
+
+def outcomes(report):
+    if report["status"] != "complete":
+        raise ValueError("incomplete trial")
+    results = {}
+    for section in ("selection", "probes"):
+        if not report[section]:
+            raise ValueError("empty trial")
+        for row in report[section]:
+            key = (section, row["id"], row["expected"])
+            if key in results:
+                raise ValueError("duplicate trial case")
+            if section == "selection":
+                results[key] = row["selected"] == row["expected"]
+            else:
+                if row["response"] is not True:
+                    raise ValueError("missing probe response")
+                results[key] = row["activation_match"] is True and row["marker"] is True
+    return results
+
+
 def compare(before, after):
     """Compare paired outcomes. Any loss vetoes aggregate gains."""
-
-    def outcomes(report):
-        if report["status"] != "complete":
-            raise ValueError("incomplete trial")
-        results = {}
-        for section in ("selection", "probes"):
-            if not report[section]:
-                raise ValueError("empty trial")
-            for row in report[section]:
-                key = (section, row["id"], row["expected"])
-                if key in results:
-                    raise ValueError("duplicate trial case")
-                if section == "selection":
-                    results[key] = row["selected"] == row["expected"]
-                else:
-                    if row["response"] is not True:
-                        raise ValueError("missing probe response")
-                    results[key] = (
-                        row["activation_match"] is True and row["marker"] is True
-                    )
-        return results
 
     if any(before[k] != after[k] for k in ("client", "model", "suite")):
         raise ValueError("different client, model or evaluation suite")
@@ -292,7 +295,7 @@ def main():
     )
     report.update(
         model=args.model or "client-default",
-        suite=hashlib.sha256(json.dumps([cases + more, PROBES]).encode()).hexdigest(),
+        suite=suite_digest(cases + more),
         skills={name: data[1] for name, data in pack.items()},
     )
     if args.baseline:

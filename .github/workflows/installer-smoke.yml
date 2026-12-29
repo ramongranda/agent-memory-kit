@@ -22,6 +22,7 @@ jobs:
           python3 tests/test_skills.py
           python3 tests/test_routes.py
           python3 tests/test_trials.py
+          python3 tests/test_skill_audit.py
 
       - name: Run full installer in a disposable Ubuntu runner
         run: bash tests/installer-smoke.sh
