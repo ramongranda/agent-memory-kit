@@ -34,7 +34,7 @@ The 1,000-note run met the one-second p95 target. At 10,000 notes the slowest fi
 
 On twelve two-link fixtures, scoped text alone and one-hop expansion each retrieved 0/12 target passages. Two-hop expansion retrieved 11/12. For the missed query, three similarly named seed notes and the first bridge filled the compact response before the remedy appeared. The graph remains opt-in. In a separate fixture, a query with no matching vocabulary retrieved the decision only when the changed-file signal was enabled. Modifying the anchored file then produced a conflict. See the [signal comparison](signals.json).
 
-Reproduce with `"$(uv tool dir)/basic-memory/bin/python" eval/signals.py --out /tmp/signals.json` after building the debug resolver.
+Reproduce with `cargo run --locked -p amk --example lab -- signals --out /tmp/signals.json` after building the debug resolver.
 
 ## Maintenance pilot and latency attribution
 
@@ -51,7 +51,7 @@ The slowest 15 of 300 large-corpus queries were all expected to return empty. Di
 
 On the same seeded 10,000-note corpus, the bounded historical-scope check preserved 300/300 exact answers and abstentions across 50 scope groups. Overall p95 changed from 4,298.1 to 235.4 ms. Empty-result p95 changed from 4,424.0 to 14.4 ms. The 50 historical negative cases avoided the upstream search. Answerable p95 increased from 113.7 to 255.1 ms in these separate runs. The optimization targets provably empty scopes and histories. Other negative queries can still incur the backend cost.
 
-A separate probe issued six alternating hit/miss requests to a real Basic Memory 1.1.0 server on an indexed copy of the synthetic vault. It measured scoped ranking and the project index-readiness check inside the server. On a miss, the latter observes the project's files. The phase timings and the aggregate comparison are in the [negative-search report](negative-search.json). Reproduce both stages with `eval/heldout.py --notes 10000 --profile --backend-trace --out out/trace.json` using the Basic Memory environment.
+A separate probe issued six alternating hit/miss requests to a real Basic Memory 1.1.0 server on an indexed copy of the synthetic vault. It measured scoped ranking and the project index-readiness check inside the server. On a miss, the latter observes the project's files. The phase timings and the aggregate comparison are in the [negative-search report](negative-search.json). Reproduce both stages with `cargo run --locked -p amk --example lab -- heldout --notes 10000 --profile --backend-trace --out out/trace.json` using the Basic Memory environment.
 
 The broker test uses a throwaway GNOME keyring in two private D-Bus sessions. It checks hidden enrollment, rotation, retrieval after restarting the service, handoff through a private pipe, rejection of arbitrary operations and removal. Both scoped MCP profiles exposed the access check and only the explicitly opted-in profile registered execution. These tests use synthetic credentials. A live broker-backed pass requires two enrolled provider credentials. Native browser-authenticated profiles were verified separately.
 

@@ -24,12 +24,11 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends gnome-keyring dbus-daemon
           fi
-          python3 eval/credential-keyring.py
-          "$(uv tool dir)/basic-memory/bin/python" eval/negative-search.py
+          cargo run --locked -p amk --example keyring
       - name: Verify the scoped runtime using real MCP processes
         run: |
           export PATH="$HOME/.local/bin:$PATH"
           scripts/install-runtime.sh
-          "$(uv tool dir)/basic-memory/bin/python" eval/workflow_patterns.py
-          python3 eval/runtime.py
-          python3 eval/publication.py
+          cargo run --locked -p amk --example lab -- patterns
+          cargo run --locked -p amk --example lab -- runtime
+          cargo run --locked -p amk --example lab -- publication

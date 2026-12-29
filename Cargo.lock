@@ -45,6 +45,7 @@ dependencies = [
  "clap",
  "indexmap",
  "jsonschema",
+ "libc",
  "rand_mt",
  "regex",
  "rmcp",

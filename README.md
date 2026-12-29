@@ -80,7 +80,7 @@ The optional Rust runtime records sourced decisions, tracks retroactive correcti
 
 ## Reusable credentials on Ubuntu
 
-The installed `amk mcp` server uses the Rust MCP SDK over stdio. Repository binding, Codex and Copilot profile generation, tool discovery, pilot operations and credential enrollment status run in Rust. Binding looks up the configured vault through the Basic Memory CLI. The Rust `amk doctor` client verifies the local vault mapping and exercises search through Basic Memory’s stdio MCP interface. Recording, conflict resolution, review and comparison use the Rust client directly. The MCP server reuses its Basic Memory connection. Both the CLI and MCP run scoped brief retrieval in Rust, including Markdown passages, wikilinks, historical revisions, changed-file anchors and byte budgets. Expanding cited passages and revisions also runs in Rust and rechecks the supplied checksum. The same Rust client handles workflow discovery, recipe review, timeline pagination and regression checks. Basic Memory is an external Python service. The hosted handoff tool is available only in profiles launched with `--allow-hosted-handoff`.
+The installed `amk mcp` server uses the Rust MCP SDK over stdio. Repository binding, Codex and Copilot profile generation, tool discovery, pilot operations and credential enrollment status run in Rust. Binding looks up the configured vault through the Basic Memory CLI. The Rust `amk doctor` client verifies the local vault mapping and exercises search through Basic Memory’s stdio MCP interface. Recording, conflict resolution, review and comparison use the Rust client directly. The MCP server reuses its Basic Memory connection. Both the CLI and MCP run scoped brief retrieval in Rust, including Markdown passages, wikilinks, historical revisions, changed-file anchors and byte budgets. Expanding cited passages and revisions also runs in Rust and rechecks the supplied checksum. The same Rust client handles workflow discovery, recipe review, timeline pagination and regression checks. Basic Memory is an external Python service. The evaluation harness runs in Rust. Two optional benchmark adapters run inside Python to instrument Basic Memory's internal search phases or load the original Python runtime from its pinned Git revision. The hosted handoff tool is available only in profiles launched with `--allow-hosted-handoff`.
 
 Install the optional runtime with `./install.sh --with-amk`. If Basic Memory is already installed in its uv tool environment, run `scripts/install-runtime.sh` from the checkout. The build requires Cargo and Rust 1.89 or later. For credentials, the desktop session must provide a persistent default Secret Service collection, such as a GNOME login keyring protected by a password. Install the Codex and Copilot CLIs before installing the runtime to capture their executable directories. Rerun the runtime installer if either CLI moves.
 
@@ -160,7 +160,7 @@ To observe one repository for seven days, bind the repository to the scoped runt
 ```bash
 amk --repo "$HOME/workspaces/example" pilot start
 amk --repo "$HOME/workspaces/example" pilot status
-amk --repo "$HOME/workspaces/example" pilot log reused "$(python3 -c 'import uuid; print(uuid.uuid4())')"
+amk --repo "$HOME/workspaces/example" pilot log reused "$(cat /proc/sys/kernel/random/uuid)"
 ```
 
 For a verified cross-client reuse, run `log reused UUID --writer codex --reader copilot` with the original event UUID on retries. Each optional flag accepts `codex`, `copilot` or `other`. The per-period `reuse_directions` report includes same-client reuse. A missing endpoint is `unknown`; entries missing both, including historical observations, are `unattributed`. Only client categories are stored.
@@ -178,12 +178,12 @@ The synthetic evaluations are separate from field observations. A 10,000-note ba
 ```bash
 cargo build --locked
 mkdir -p out
-"$(uv tool dir)/basic-memory/bin/python" eval/heldout.py --notes 10000 --profile --backend-trace --out out/trace.json
+cargo run --locked -p amk --example lab -- heldout --notes 10000 --profile --backend-trace --out out/trace.json
 ```
 
 A follow-up ran both revisions on the same open index and alternated their execution order. On 250 answerable queries, p95 was 135.1 ms for the baseline and 124.6 ms for the current runtime. The family-bootstrap interval for the difference crossed zero. On 50 empty queries it fell from 4,390.4 to 10.3 ms. Both versions returned identical packets on all 300 cases. [Paired measurement and field observation](eval/reports/validation.md#same-index-latency-and-field-observation)
 
-The isolated credential test uses two private D-Bus sessions and a throwaway GNOME keyring. Run `cargo build --locked -p amk-credentials && python3 eval/credential-keyring.py` on a machine with `dbus-run-session` and `gnome-keyring-daemon`. It verifies rotation, persistence across a service restart and delivery through the private pipe using synthetic credentials. A broker-backed hosted handoff requires successful enrollment. The browser-backed command uses the two authenticated client profiles. [Measured search and broker results](eval/reports/validation.md#scoped-negative-search-shortcut)
+The isolated credential test uses two private D-Bus sessions and a throwaway GNOME keyring. Run `cargo build --locked -p amk-credentials && cargo run --locked -p amk --example keyring` on a machine with `dbus-run-session` and `gnome-keyring-daemon`. It verifies rotation, persistence across a service restart and delivery through the private pipe using synthetic credentials. A broker-backed hosted handoff requires successful enrollment. The browser-backed command uses the two authenticated client profiles. [Measured search and broker results](eval/reports/validation.md#scoped-negative-search-shortcut)
 
 ## Client support
 

@@ -1,4 +1,12 @@
 //! Exercise native clients and carry a disposable test vault between installations.
+#[path = "lab/acceptance.rs"]
+mod acceptance;
+#[path = "lab/bench.rs"]
+mod bench;
+#[path = "lab/heldout.rs"]
+mod heldout;
+#[path = "lab/runtime.rs"]
+mod runtime;
 use anyhow::{bail, ensure, Context, Result};
 use clap::{Parser, Subcommand};
 use serde_json::{json, Value};
@@ -18,6 +26,24 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    Heldout(heldout::Options),
+    Signals {
+        #[arg(long)]
+        out: PathBuf,
+    },
+    RepoPilot {
+        #[arg(long)]
+        out: PathBuf,
+    },
+    Runtime,
+    Mcp {
+        action: Option<String>,
+    },
+    Timeline {
+        scope: String,
+    },
+    Patterns,
+    Publication,
     Registration,
     Probe {
         #[arg(long, default_value = "atlas-lab")]
@@ -60,13 +86,7 @@ impl Fixture {
         .await?;
         Ok(lab)
     }
-    async fn run(
-        &self,
-        program: &str,
-        args: &[&str],
-        profile: Option<(&str, &str)>,
-        input: Option<Value>,
-    ) -> Result<String> {
+    fn command(&self, program: &str) -> Result<Command> {
         let mut command = Command::new(program);
         command
             .current_dir(&self.repo)
@@ -75,7 +95,19 @@ impl Fixture {
             .env("HOME", self.home.path())
             .env("LANG", "C.UTF-8")
             .env("HF_HUB_OFFLINE", "1")
-            .env("BASIC_MEMORY_NO_PROMOS", "1")
+            .env("BASIC_MEMORY_NO_PROMOS", "1");
+        Ok(command)
+    }
+
+    async fn run(
+        &self,
+        program: &str,
+        args: &[&str],
+        profile: Option<(&str, &str)>,
+        input: Option<Value>,
+    ) -> Result<String> {
+        let mut command = self.command(program)?;
+        command
             .args(args)
             .stdin(if input.is_some() {
                 Stdio::piped()
@@ -196,15 +228,30 @@ async fn probe(lab: &Fixture, project: &str) -> Result<()> {
 }
 
 async fn exercise(action: Action) -> Result<()> {
+    match &action {
+        Action::Mcp { action } => return acceptance::mcp(action.as_deref()).await,
+        Action::Timeline { scope } => return acceptance::timeline(scope).await,
+        _ => {}
+    }
     let project = match &action {
         Action::Probe { project } => project.as_str(),
+        Action::RepoPilot { .. } => "pilot",
         _ => "atlas-lab",
     };
     ensure!(
         regex::Regex::new(r"^[A-Za-z0-9][A-Za-z0-9_-]*\z")?.is_match(project),
         "invalid project"
     );
-    let lab = Fixture::new(project).await?;
+    let mut lab = Fixture::new(project).await?;
+    match action {
+        Action::Signals { out } => return bench::signals(&lab, &out).await,
+        Action::RepoPilot { out } => return bench::repo_pilot(&mut lab, &out).await,
+        Action::Heldout(o) => return heldout::replay(&lab, o).await,
+        Action::Runtime => return runtime::exercise(&mut lab).await,
+        Action::Patterns => return acceptance::patterns(&lab).await,
+        Action::Publication => return acceptance::publication(&mut lab).await,
+        _ => {}
+    }
     if matches!(action, Action::Probe { .. }) {
         return tokio::time::timeout(Duration::from_secs(90), probe(&lab, project)).await?;
     }
@@ -302,7 +349,18 @@ async fn exercise(action: Action) -> Result<()> {
             );
             println!("PASS restore {SCOPE}");
         }
-        Action::Registration | Action::Probe { .. } => unreachable!(),
+        Action::Mcp { .. }
+        | Action::Timeline { .. }
+        | Action::Signals { .. }
+        | Action::RepoPilot { .. }
+        | Action::Heldout(_)
+        | Action::Runtime
+        | Action::Patterns
+        | Action::Publication
+        | Action::Registration
+        | Action::Probe { .. } => {
+            unreachable!()
+        }
     }
     Ok(())
 }

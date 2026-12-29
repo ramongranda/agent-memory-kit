@@ -91,7 +91,7 @@ AMK groups current observations by context and ordered steps within the binding.
 3. Inspect the returned private `SKILL.md`. Identical drafts are reused and human edits cause a conflict. The outline includes action labels and support count. Add the actual task trigger, reviewed operations and refusal examples separately. Compare against a baseline with ECC eval-harness before human approval.
 4. Recheck the pin before use. Old drafts remain on disk after withdrawal and must be discarded manually. The command never installs, publishes or authorizes a skill.
 
-Run `"$(uv tool dir)/basic-memory/bin/python" eval/workflow_patterns.py` after `cargo build --locked` with Basic Memory on PATH for a disposable CLI and MCP exercise.
+Run `cargo run --locked -p amk --example lab -- patterns` after `cargo build --locked` with Basic Memory on PATH for a disposable CLI and MCP exercise.
 
 ## Review variants and measure changes
 

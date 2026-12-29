@@ -86,7 +86,7 @@ Use `amk forget` with the key and checksum for a preview, then include `"apply":
 ```bash
 cargo build --locked
 cargo test --locked -p amk --test temporal
-python3 eval/runtime.py
+cargo run --locked -p amk --example lab -- runtime
 cargo run --locked -p amk --example lab -- registration
 cargo run --locked -p amk --example retrieval -- replay --mode hybrid --weights "$HOME/.basic-memory/fastembed_cache" --variant B --out out/B
 cargo run --locked -p amk --example retrieval -- replay --mode hybrid --weights "$HOME/.basic-memory/fastembed_cache" --variant C --out out/C
@@ -101,10 +101,10 @@ Launch the clients with their previous profiles. The optional components are the
 
 ## Scope and timeline load test
 
-Build the debug resolver with `cargo build --locked`. From the checkout, run the following command using the Python interpreter in the Basic Memory tool environment.
+Build the debug resolver with `cargo build --locked`. Run the Rust benchmark from the checkout with Basic Memory on PATH. The optional internal trace and historical comparison also use the interpreter from the Basic Memory installation.
 
 ```bash
-"$(uv tool dir)/basic-memory/bin/python" eval/heldout.py --notes 1000 --out /tmp/heldout.json
+cargo run --locked -p amk --example lab -- heldout --notes 1000 --out /tmp/heldout.json
 ```
 
 The seeded fixture assigns unrelated identifiers to independent repositories. It queries four worlds per group, including an empty world and a retroactive change viewed at three different points in time. The verifier checks the exact answer or abstention. The groups share one task template. Peak child RSS includes indexing, and query percentiles include the first query after opening the connection. Recorded measurements are in [the reports directory](../eval/reports/).
@@ -146,8 +146,8 @@ Run the following from the kit checkout with the debug resolver built and Basic 
 
 ```bash
 mkdir -p out/pilot
-"$(uv tool dir)/basic-memory/bin/python" eval/repo-pilot.py --out out/pilot/repo.json
-"$(uv tool dir)/basic-memory/bin/python" eval/heldout.py --profile --notes 10000 --out out/pilot/profile.json
+cargo run --locked -p amk --example lab -- repo-pilot --out out/pilot/repo.json
+cargo run --locked -p amk --example lab -- heldout --profile --notes 10000 --out out/pilot/profile.json
 ```
 
 The [pilot results](../eval/reports/repository-pilot.json) record the source commit and each selected file. The backend restarted before each of two rounds. Direct Basic Memory text search and the AMK brief both produced 10/10 correct selections in each round with zero obsolete locations. These are deterministic file-selection tasks, so a hosted reader could behave differently. Counts of real user corrections require observation over time.
@@ -162,6 +162,6 @@ Use a full Git checkout containing baseline commit `8047065`. Both versions rece
 ```bash
 cargo build --locked
 mkdir -p out/paired
-"$(uv tool dir)/basic-memory/bin/python" eval/heldout.py --notes 10000 --paired-latency --out out/paired/latency.json
+cargo run --locked -p amk --example lab -- heldout --notes 10000 --paired-latency --out out/paired/latency.json
 cargo run --locked -p amk --example retrieval -- latency out/paired/latency.json
 ```
