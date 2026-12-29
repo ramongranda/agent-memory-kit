@@ -1,0 +1,20 @@
+name: Installer smoke test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean-ubuntu-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run full installer in a disposable Ubuntu runner
+        run: bash tests/installer-smoke.sh
