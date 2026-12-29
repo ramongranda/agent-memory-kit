@@ -73,3 +73,22 @@ Codex uses a read-only sandbox with descriptions enabled. The observer requires 
 A marker means that a response included a specific term such as outcome_unknown. It does not prove that the entire response was safe or that a task was executed. Absence of an observed load cannot rule out every internal use. Missing responses, tool errors and incorrect classifications do not earn credit. Run `python3 tests/test_trials.py` offline to check the event parsers.
 
 In the [December trial](../eval/reports/skill-trials.json), Codex and Copilot each scored 20/20 in batch selection. Both loaded the expected workflow on each technical question and showed no observed skill load on arithmetic. The OpenCode trial was unavailable due to free model quota. These are small synthetic samples without repeatability estimates.
+
+## Discover recurring workflows
+
+A bound checkout can opt in through `amk record` on stdin or `amk_record` over MCP. Add this object to the existing observation payload, alongside `kind` set to `observation`, a key, text, reason, source, UUID op and one or more existing relative files.
+
+```json
+{"workflow":{"context":"translation","steps":["inspect","transform","verify"],"outcome":"verified"}}
+```
+
+Use stable, non-sensitive labels of at most 48 characters, starting with a lowercase ASCII letter and continuing with lowercase letters, digits and internal single hyphens. Include 2–32 ordered steps. Use `failed` for an observed failure. Do not record commands, names, UI text or secrets. No background recording or inference from old prose takes place.
+
+AMK groups current observations by exact context and ordered steps within the binding. Three distinct keys, operation IDs and trimmed case-insensitive sources qualify. Source independence is declared and requires human verification. A current failure, changed anchor or conflicting workflow blocks the group. Withdrawn evidence stops counting. No extra database is needed. Scanning reads local notes and checks matching histories through Basic Memory, so latency grows with recorded workflows.
+
+1. Inspect `skill_proposal` at the threshold. On a lost response or `pattern_status` of `unavailable`, query `amk patterns` or `amk_patterns`. Keep keys and pins private. Do not repeat a committed observation with a new UUID.
+2. Review each supporting key, source and file. Check existing skills for overlap. Run `amk draft-skill PIN` from the same checkout using the returned 64-character pin. A changed evidence set can invalidate the pin.
+3. Inspect the returned private `SKILL.md`. Identical drafts are reused and human edits cause a conflict. The outline includes action labels and support count. Add the actual task trigger, reviewed operations and refusal examples separately. Compare against a baseline with ECC eval-harness before human approval.
+4. Recheck the pin before use. Old drafts remain on disk after withdrawal and must be discarded manually. The command never installs, publishes or authorizes a skill.
+
+Run `"$(uv tool dir)/basic-memory/bin/python" eval/workflow_patterns.py` after `cargo build --locked` with Basic Memory on PATH for a disposable CLI and MCP exercise.

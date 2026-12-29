@@ -396,9 +396,29 @@ class Memory:
         effective=None,
         kind="decision",
         files=(),
+        workflow=None,
     ):
+        if workflow is not None:
+            import patterns
+
+            patterns.validate(workflow)
+            if (
+                kind != "observation"
+                or not files
+                or not isinstance(files, (list, tuple))
+            ):
+                raise ValueError("workflow observations require existing file anchors")
         return await self._append(
-            key, text, reason, source, op, base, effective, kind, files
+            key,
+            text,
+            reason,
+            source,
+            op,
+            base,
+            effective,
+            kind,
+            files,
+            workflow=workflow,
         )
 
     async def resolve_conflict(
@@ -438,7 +458,18 @@ class Memory:
         )
 
     async def _append(
-        self, key, text, reason, source, op, base, effective, kind, files, reviewed=None
+        self,
+        key,
+        text,
+        reason,
+        source,
+        op,
+        base,
+        effective,
+        kind,
+        files,
+        reviewed=None,
+        workflow=None,
     ):
         op = str(uuid.UUID(op))
         path = decision_path(self.scope, key)
@@ -477,10 +508,13 @@ class Memory:
                     kind=kind,
                     files=list(files),
                 )
+                if workflow is not None:
+                    payload["workflow"] = workflow
                 for r in records:
                     if r["id"] == op:
                         same = (
-                            all(r[k] == v for k, v in payload.items())
+                            all(r.get(k) == v for k, v in payload.items())
+                            and r.get("workflow") == workflow
                             and r.get("effective_input") == effective
                             and (r["supersedes"] if r.get("resolution") else None)
                             == reviewed
@@ -544,6 +578,8 @@ class Memory:
                     valid_to=end,
                     supersedes=parents,
                 )
+                if workflow is not None and not all(rev["anchors"].values()):
+                    raise ValueError("missing workflow anchor")
                 if reviewed:
                     rev["resolution"] = True
                     rev["reviewed_revisions"] = reviewed
@@ -578,11 +614,25 @@ class Memory:
                 stored, updated = await self.read(call, key)
                 if rev not in stored:
                     return {"status": "conflict", "checksum": updated}
-                return {
+                result = {
                     "status": "updated" if checksum else "created",
                     "checksum": updated,
                     "revision": op,
                 }
+                if workflow is not None and workflow["outcome"] == "verified":
+                    import patterns
+
+                    try:
+                        for candidate in await patterns.scan(self, call, trigger=(key, op)):
+                            if (
+                                key in candidate["keys"]
+                                and candidate["support"] == patterns.MIN_SOURCES
+                            ):
+                                result["skill_proposal"] = candidate
+                    except (ValueError, RuntimeError, OSError, KeyError, TypeError):
+                        # Recording already committed. Do not retry the write for a failed scan.
+                        result["pattern_status"] = "unavailable"
+                return result
 
     def legacy_paths(self):
         folder = self.checked(self.root + "/index.md").parent

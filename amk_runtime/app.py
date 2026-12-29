@@ -9,9 +9,9 @@ import shutil
 import subprocess
 import sys
 import uuid
-from contextlib import asynccontextmanager
 from pathlib import Path
 
+import patterns
 import promotion
 import recipes
 from integration import client_profile, inspection, inventory
@@ -228,16 +228,16 @@ async def dispatch(mem, command, args):
 def serve(mem, allow_hosted_handoff=False):
     from fastmcp import FastMCP
 
-    @asynccontextmanager
-    async def lifespan(server):
+    # Keep the backend outside FastMCP shutdown shielding so AnyIO scopes exit in order.
+    async def run_server():
         async with mem.session() as call:
             mem.active_session = call
             try:
-                yield {}
+                await server.run_async(show_banner=False)
             finally:
                 mem.active_session = None
 
-    server = FastMCP("Agent Memory Kit", lifespan=lifespan)
+    server = FastMCP("Agent Memory Kit")
 
     broker = Path(__file__).with_name("amk-credentials")
 
@@ -388,6 +388,11 @@ def serve(mem, allow_hosted_handoff=False):
         )
 
     @server.tool
+    async def amk_patterns():
+        """Find current recurring workflow candidates in this repository. No grants or installation."""
+        return await patterns.discover(mem)
+
+    @server.tool
     async def amk_record(
         key: str,
         text: str,
@@ -398,10 +403,20 @@ def serve(mem, allow_hosted_handoff=False):
         effective: str | None = None,
         kind: str = "decision",
         files: list[str] | None = None,
+        workflow: dict | None = None,
     ):
-        """Record a sourced observation with a UUID operation ID and last-read checksum."""
+        """Record a sourced observation with a UUID operation ID and last-read checksum. Optional observation workflow has context, ordered steps and outcome verified or failed."""
         return await mem.record(
-            key, text, reason, source, op, base, effective, kind, files or []
+            key,
+            text,
+            reason,
+            source,
+            op,
+            base,
+            effective,
+            kind,
+            files or [],
+            workflow=workflow,
         )
 
     @server.tool
@@ -414,7 +429,7 @@ def serve(mem, allow_hosted_handoff=False):
         """Review a recipe and verify all current evidence before use."""
         return await recipes.review(mem, name)
 
-    server.run(show_banner=False)
+    asyncio.run(run_server())
 
 
 def locals_payload(key, revision, checksum, valid_at, known_at):
@@ -461,6 +476,8 @@ def main():
     client.add_argument("--allow-hosted-handoff", action="store_true")
     mcp = sub.add_parser("mcp")
     mcp.add_argument("--allow-hosted-handoff", action="store_true")
+    sub.add_parser("patterns")
+    sub.add_parser("draft-skill").add_argument("pin")
     sub.add_parser("regressions").add_argument(
         "--key", help="check only this decision key"
     )
@@ -539,6 +556,10 @@ def main():
         print(encode(inventory(mem)))
     elif args.command == "mcp":
         serve(mem, args.allow_hosted_handoff)
+    elif args.command == "patterns":
+        print(encode(asyncio.run(patterns.discover(mem))))
+    elif args.command == "draft-skill":
+        print(encode(asyncio.run(patterns.draft(mem, args.pin))))
     elif args.command == "regressions":
         print(encode(asyncio.run(mem.regressions(key=args.key))))
     else:
