@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import recipes
-from integration import client_profile, inventory
+from integration import client_profile, inspection, inventory
 from runtime import Memory, encode, git_root, now
 
 
@@ -30,6 +30,8 @@ def profile_path(root):
 
 
 def bind(args, root):
+    if not 1 <= args.handoff_days <= 365:
+        raise ValueError("handoff lifetime must be 1..365 days")
     binary = shutil.which("basic-memory")
     resolver = Path(
         os.environ.get("AMK_RESOLVER", Path(__file__).with_name("amk-resolve"))
@@ -55,6 +57,8 @@ def bind(args, root):
         resolver=str(resolver),
         mode=args.mode,
         graph=args.graph,
+        graph_hops=args.graph_hops,
+        handoff_days=args.handoff_days,
         shared_notes=args.share,
     )
     with file.open("x") as stream:
@@ -211,6 +215,8 @@ def main():
     bind_parser = sub.add_parser("bind")
     bind_parser.add_argument("--project", default="global")
     bind_parser.add_argument("--scope")
+    bind_parser.add_argument("--graph-hops", type=int, choices=[1, 2], default=1)
+    bind_parser.add_argument("--handoff-days", type=int, default=14)
     bind_parser.add_argument("--graph", action="store_true")
     bind_parser.add_argument(
         "--share", action="append", default=[], metavar="Global/NOTE.md"
@@ -221,6 +227,7 @@ def main():
     for action in (
         "regressions",
         "inventory",
+        "inspect",
         "mcp",
         "doctor",
         "record",
@@ -255,6 +262,8 @@ def main():
                 )
             )
         )
+    elif args.command == "inspect":
+        print(asyncio.run(inspection(mem)))
     elif args.command == "inventory":
         print(encode(inventory(mem)))
     elif args.command == "mcp":
@@ -267,4 +276,17 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (
+        OSError,
+        ValueError,
+        RuntimeError,
+        subprocess.SubprocessError,
+        ExceptionGroup,
+    ) as error:
+        print(
+            encode(dict(status="unavailable", error=type(error).__name__)),
+            file=sys.stderr,
+        )
+        sys.exit(1)

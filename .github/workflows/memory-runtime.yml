@@ -18,6 +18,7 @@ jobs:
         run: |
           cargo build --locked
           python3 eval/temporal.py
+          python3 eval/passages.py
       - name: Verify the scoped runtime using real MCP processes
         run: |
           export PATH="$HOME/.local/bin:$PATH"

@@ -1,10 +1,12 @@
 """Exercise the installed backend and scoped CLI in a disposable git checkout."""
 
+import hashlib
 import json
 import shutil
 import subprocess
 import tempfile
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,7 +68,12 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     changed = dict(
         original, text="Use AtlasNew", op=str(uuid.uuid4()), base=item["checksum"]
     )
-    assert cli("record", changed)["status"] == "updated"
+    competing = dict(changed, text="Use Other", op=str(uuid.uuid4()))
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(lambda row: cli("record", row), [changed, competing]))
+    assert sorted(result["status"] for result in results) == ["conflict", "updated"]
+    if results[1]["status"] == "updated":
+        changed = competing
     assert cli("record", dict(changed, op=str(uuid.uuid4())))["status"] == "conflict"
     assert (
         cli("expand", {k: item[k] for k in ("key", "revision", "checksum")})["status"]
@@ -79,6 +86,14 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     assert cli("brief", dict(task="header"))["status"] == "conflict"
     remove = dict(key=item["key"], checksum=updated["checksum"])
     assert cli("forget", remove)["status"] == "preview"
+    scope = binding["scope"]
+    marker = (
+        Path(tmp)
+        / ".config/agent-memory-kit/state"
+        / ("forgotten-" + hashlib.sha256(f"{scope}/header".encode()).hexdigest())
+    )
+    marker.touch()
+    assert not cli("brief", dict(task="header"))["items"]
     assert cli("forget", dict(remove, apply=True))["status"] == "deleted"
     assert cli("record", original)["status"] == "forgotten"
     assert not cli("brief", dict(task="header"))["items"]
@@ -90,6 +105,8 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     )
     assert cli("propose", recipe)["status"] == "proposed"
     assert cli("recipe", dict(name="export-fix"))["status"] == "review"
+    view = run([python, ROOT / "amk_runtime/app.py", "inspect"])
+    assert "export-fix" in view and "review" in view
     source = cli("review", dict(key="mcp-fix"))
     cli("forget", dict(key="mcp-fix", checksum=source["checksum"], apply=True))
     assert cli("recipe", dict(name="export-fix"))["status"] == "empty"

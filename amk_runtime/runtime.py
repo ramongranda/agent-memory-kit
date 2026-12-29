@@ -340,7 +340,8 @@ class Memory:
                     effective_input=effective,
                     valid_from=effective or stamp,
                     valid_to=(
-                        datetime.now(timezone.utc) + timedelta(days=14)
+                        datetime.now(timezone.utc)
+                        + timedelta(days=self.p.get("handoff_days", 14))
                     ).isoformat()
                     if kind == "handoff"
                     else None,
@@ -364,7 +365,9 @@ class Memory:
                         content=f"# {key}\n{section}",
                         overwrite=False,
                     )
-                _, updated = await self.read(call, key)
+                stored, updated = await self.read(call, key)
+                if rev not in stored:
+                    return {"status": "conflict", "checksum": updated}
                 return {
                     "status": "updated" if checksum else "created",
                     "checksum": updated,
@@ -377,6 +380,13 @@ class Memory:
             p.relative_to(self.vault).as_posix()
             for p in folder.rglob("*.md")
             if p.resolve() == p and p.is_file()
+        }
+        paths = {
+            name
+            for name in paths
+            if Path(name).parent.as_posix() != self.root
+            or not KEY.fullmatch(Path(name).stem)
+            or not self.purge_marker(Path(name).stem).exists()
         }
         for name in self.p.get("shared_notes", []):
             path = self.vault / name
@@ -458,6 +468,13 @@ class Memory:
             )
             legacy_items = []
             seen = set()
+            seeds = set(legacy_candidates[:3])
+            depth = {p: 0 for p in seeds}
+            limit = (
+                self.p.get("graph_hops", 1)
+                if re.search(r"\b(and|with|junto|con|y)\b", task, re.I)
+                else 1
+            )
             for path in legacy_candidates:
                 if path in seen or len(seen) >= 30:
                     continue
@@ -488,11 +505,11 @@ class Memory:
                             ),
                         )
                     )
-                if self.p.get("graph") and len(seen) <= 3:
-                    links = neighbours(body)
-                    legacy_candidates.extend(
-                        p for p in sorted(paths) if Path(p).stem.casefold() in links
-                    )
+                if self.p.get("graph") and depth.get(path, limit) < limit:
+                    for target in neighbours(body, path, paths):
+                        if target not in depth and len(depth) < 30:
+                            depth[target] = depth[path] + 1
+                            legacy_candidates.append(target)
             candidates = set(ranks)
             if files:
                 folder = self.checked(self.root + "/index.md").parent

@@ -78,3 +78,7 @@ Build the debug resolver with `cargo build --locked`. From the checkout, run the
 The seeded fixture assigns unrelated identifiers to independent repositories. It queries four worlds per group, including an empty world and a retroactive change viewed at three different points in time. The verifier checks the exact answer or abstention. The groups share one task template. Peak child RSS includes indexing, and query percentiles include the first query after opening the connection. Recorded measurements are in [the reports directory](../eval/reports/).
 
 A forget preview reports the number of dependent recipes. Applying it removes those recipe manifests and the source. A retry can finish an interrupted deletion with the original source checksum. Copies exported to other systems have their own retention policies.
+
+The [verified edit comparison](../eval/reports/task-edits.md) uses the same retrieval packets to generate and verify disposable JSON configuration edits. Reproduce it after the paired retrieval commands with `python3 tools/lab/tasks.py --baseline out/B --candidate out/C --report out/task-edits.md`.
+
+Use `amk inspect` for a Markdown table of current, conflicting, stale and invalid sources. The report goes to standard output. Configure a new binding with `--handoff-days N` to change the 14-day default. With `--graph --graph-hops 2` a compound query can traverse a second explicit wikilink within the allowed scope. Short links with ambiguous targets are skipped.

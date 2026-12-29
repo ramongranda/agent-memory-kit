@@ -43,33 +43,35 @@ async def propose(mem, name, keys, counterexample):
         return {"status": "proposed", "name": name}
 
 
-async def review(mem, name):
+async def review(mem, name, call=None):
+    if call is None:
+        async with mem.session() as session_call:
+            return await review(mem, name, call=session_call)
     path = filename(mem, name)
     if not mem.checked(path).exists():
         return {"status": "empty"}
-    async with mem.session() as call:
-        raw = await call("bm_read", identifier=path)
-        manifest = json.loads(
-            raw["content"]
-            .split("<!-- amk:recipe -->\n```json\n", 1)[1]
-            .split("\n```", 1)[0]
-        )
-        items = []
-        stamp = now()
-        for item in manifest["evidence"]:
-            rows, checksum = await mem.read(call, item["key"])
-            if checksum != item["checksum"]:
-                return {"status": "stale"}
-            current = mem.resolve(rows, item["key"], stamp, stamp)
-            if current.get("revision") != item["revision"]:
-                return {"status": "stale"}
-            revision = next(row for row in rows if row["id"] == item["revision"])
-            if (
-                revision.get("anchors")
-                and mem.fingerprints(revision["anchors"]) != revision["anchors"]
-            ):
-                return {"status": "stale"}
-            items.append(current)
-        return dict(
-            status="review", evidence=items, counterexample=manifest["counterexample"]
-        )
+    raw = await call("bm_read", identifier=path)
+    manifest = json.loads(
+        raw["content"]
+        .split("<!-- amk:recipe -->\n```json\n", 1)[1]
+        .split("\n```", 1)[0]
+    )
+    items = []
+    stamp = now()
+    for item in manifest["evidence"]:
+        rows, checksum = await mem.read(call, item["key"])
+        if checksum != item["checksum"]:
+            return {"status": "stale"}
+        current = mem.resolve(rows, item["key"], stamp, stamp)
+        if current.get("revision") != item["revision"]:
+            return {"status": "stale"}
+        revision = next(row for row in rows if row["id"] == item["revision"])
+        if (
+            revision.get("anchors")
+            and mem.fingerprints(revision["anchors"]) != revision["anchors"]
+        ):
+            return {"status": "stale"}
+        items.append(current)
+    return dict(
+        status="review", evidence=items, counterexample=manifest["counterexample"]
+    )

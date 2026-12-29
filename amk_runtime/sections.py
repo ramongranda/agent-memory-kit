@@ -52,8 +52,26 @@ def reference(path):
     return "note-" + hashlib.sha256(path.encode()).hexdigest()[:20]
 
 
-def neighbours(content):
-    return {
-        PurePosixPath(m.split("|")[0].split("#")[0]).stem.casefold()
-        for m in re.findall(r"\[\[([^\]\n]+)\]\]", content)
-    }
+def neighbours(content, origin, allowed):
+    """Resolve explicit vault-relative, sibling, or unique short wikilinks."""
+    links = set()
+    for match in re.findall(r"\[\[([^\]\n]+)\]\]", content):
+        name = match.split("|")[0].split("#")[0].strip()
+        dest = PurePosixPath(name)
+        if not name or dest.is_absolute() or ".." in dest.parts:
+            continue
+        target = name if name.endswith(".md") else name + ".md"
+        sibling = str(PurePosixPath(origin).parent / target)
+        if sibling in allowed:
+            links.add(sibling)
+        elif target in allowed:
+            links.add(target)
+        elif "/" not in target:
+            matches = [
+                p
+                for p in allowed
+                if PurePosixPath(p).name.casefold() == target.casefold()
+            ]
+            if len(matches) == 1:
+                links.add(matches[0])
+    return sorted(links)
