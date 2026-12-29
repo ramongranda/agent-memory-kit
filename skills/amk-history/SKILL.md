@@ -20,3 +20,5 @@ For a schedule, send the key and a time interval in one call to `amk timeline` o
 ```
 
 Read each segment from its inclusive start to its exclusive end. Cite the source for a unique revision, retain all competing IDs for a conflict, and report gaps as empty. Supply `known_at` to reconstruct a schedule using only evidence available at that cutoff.
+
+Use `limit` for long histories. Continue with the same key and interval plus the returned `next_cursor` as `cursor`. Stop at null; on `stale`, restart from the first page.

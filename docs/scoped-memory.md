@@ -49,6 +49,8 @@ Use `amk timeline` or the read-only MCP tool `amk_timeline` to discover changes 
 printf '%s\n' '{"key":"export-format","start":"2027-01-01T00:00:00Z","end":"2027-02-01T00:00:00Z"}' | amk timeline
 ```
 
+For long histories, add `"limit":10` to return at most ten complete segments. Repeat the same key, start and end and pass the returned `next_cursor` object as `cursor`. The cursor carries the page size, knowledge cutoff and note checksum. Stop when `next_cursor` is null. A changed or removed note yields `stale`; restart the query to read the new snapshot. Omitting both pagination arguments returns the original full response.
+
 The segments cover the entire interval, including gaps after expiry. Each has an inclusive `start`, exclusive `end`, and a status: `ok` includes the revision ID, text and source; `conflict` lists the competing IDs; `empty` means no applicable revision. Use the returned key and checksum for follow-up comparisons. The timeline describes recorded validity; use a brief to check current file anchors before applying a decision.
 
 To compare competing revisions, copy the key, two IDs and the checksum from the same brief. Both CLI and MCP return the revisions in request order, including their text, reason, source, recording time and validity interval. A null `valid_to` means the revision has no scheduled end. A successful comparison reads historical evidence without choosing a winner. If the note changes, request a new brief before comparing again.

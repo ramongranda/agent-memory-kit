@@ -135,11 +135,13 @@ class Memory:
 
             yield call
 
-    async def read(self, call, key):
+    async def read(self, call, key, *, expected_checksum=None):
         path = decision_path(self.scope, key)
         if self.purge_marker(key).exists() or not self.checked(path).is_file():
             return [], None
         note = await call("bm_read", identifier=path)
+        if expected_checksum is not None and note["checksum"] != expected_checksum:
+            return [], note["checksum"]
         content = note["content"]
         if SECRET.search(content):
             raise ValueError("sensitive source excluded")
@@ -164,6 +166,8 @@ class Memory:
         *,
         include_next_start=False,
         range_end=None,
+        limit=None,
+        resume_at=None,
     ):
         req = dict(
             scope=self.scope,
@@ -176,6 +180,7 @@ class Memory:
             req["include_next_start"] = True
         if range_end is not None:
             req["range_end"] = range_end
+            req.update(limit=limit, resume_at=resume_at)
         proc = subprocess.run(
             [self.p["resolver"], "timeline" if range_end is not None else "resolve"],
             input=encode(req),

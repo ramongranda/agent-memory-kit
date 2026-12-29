@@ -16,6 +16,8 @@ struct Request {
     #[serde(default)]
     include_next_start: bool,
     range_end: Option<Instant>,
+    limit: Option<usize>,
+    resume_at: Option<Instant>,
 }
 
 #[derive(Deserialize)]
@@ -90,10 +92,23 @@ fn state_at(history: &History, at: Instant) -> Value {
     }
 }
 
-fn timeline(history: &History, start: Instant, end: Instant) -> Result<Value, &'static str> {
+fn timeline(
+    history: &History,
+    start: Instant,
+    end: Instant,
+    limit: Option<usize>,
+    resume_at: Option<Instant>,
+) -> Result<Value, &'static str> {
     if end <= start {
         return Err("end must follow start");
     }
+    if limit == Some(0) {
+        return Err("limit must be positive");
+    }
+    if resume_at.is_some_and(|at| at <= start || at >= end) {
+        return Err("continuation outside interval");
+    }
+    let start = resume_at.unwrap_or(start);
     let mut boundaries = BTreeSet::from([start, end]);
     for revision in history.values() {
         for instant in [Some(revision.valid_from), revision.valid_to]
@@ -116,13 +131,20 @@ fn timeline(history: &History, start: Instant, end: Instant) -> Result<Value, &'
                 continue;
             }
         }
+        if Some(segments.len()) == limit {
+            return Ok(json!({"segments": segments, "next_start": pair[0]}));
+        }
         previous = state.clone();
         let mut segment = state;
         segment["start"] = json!(pair[0]);
         segment["end"] = json!(pair[1]);
         segments.push(segment);
     }
-    Ok(json!({"segments": segments}))
+    let mut result = json!({"segments": segments});
+    if limit.is_some() {
+        result["next_start"] = Value::Null;
+    }
+    Ok(result)
 }
 
 fn resolve(request: &Request, range: bool) -> Result<Value, &'static str> {
@@ -132,6 +154,8 @@ fn resolve(request: &Request, range: bool) -> Result<Value, &'static str> {
             &history,
             request.valid_at,
             request.range_end.ok_or("end required")?,
+            request.limit,
+            request.resume_at,
         );
     }
     let mut result = state_at(&history, request.valid_at);

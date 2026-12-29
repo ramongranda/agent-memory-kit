@@ -105,13 +105,63 @@ async def dispatch(mem, command, args):
         )
     key = args["key"]
     async with mem.session() as call:
-        rows, checksum = await mem.read(call, key)
+        cursor = args.get("cursor") if command == "timeline" else None
+        expected = cursor.get("checksum") if isinstance(cursor, dict) else None
+        rows, checksum = await mem.read(call, key, expected_checksum=expected)
         if command == "timeline":
             start, end = args.get("start"), args.get("end")
             if not isinstance(start, str) or not isinstance(end, str):
                 raise ValueError("timeline requires start and end timestamps")
-            known_at = args.get("known_at") or now()
-            result = mem.resolve(rows, key, start, known_at, range_end=end)
+            limit = args.get("limit")
+            known_at = args.get("known_at")
+            query = dict(scope=mem.scope, key=key, start=start, end=end)
+            resume_at = None
+            if cursor is not None:
+                if (
+                    not isinstance(cursor, dict)
+                    or any(cursor.get(k) != v for k, v in query.items())
+                    or not isinstance(cursor.get("known_at"), str)
+                    or not isinstance(cursor.get("resume_at"), str)
+                    or not isinstance(cursor.get("checksum"), str)
+                    or type(cursor.get("limit")) is not int
+                    or (known_at is not None and known_at != cursor["known_at"])
+                ):
+                    raise ValueError("cursor does not match timeline query")
+                if cursor["checksum"] != checksum:
+                    return dict(status="stale", checksum=checksum)
+                known_at = cursor["known_at"]
+                resume_at = cursor["resume_at"]
+                if limit is None:
+                    limit = cursor["limit"]
+            if limit is not None and (
+                type(limit) is not int or not 1 <= limit <= 2**31 - 1
+            ):
+                raise ValueError("limit must be a positive 32-bit integer")
+            known_at = known_at or now()
+            result = mem.resolve(
+                rows,
+                key,
+                start,
+                known_at,
+                range_end=end,
+                limit=limit,
+                resume_at=resume_at,
+            )
+            if limit is not None:
+                if "next_start" not in result:
+                    raise ValueError("update the configured temporal resolver")
+                next_start = result.pop("next_start")
+                result["next_cursor"] = (
+                    dict(
+                        **query,
+                        known_at=known_at,
+                        checksum=checksum,
+                        limit=limit,
+                        resume_at=next_start,
+                    )
+                    if next_start
+                    else None
+                )
             return dict(
                 status="ok", key=key, checksum=checksum, known_at=known_at, **result
             )
@@ -272,10 +322,26 @@ def serve(mem, allow_hosted_handoff=False):
         )
 
     @server.tool(annotations={"readOnlyHint": True})
-    async def amk_timeline(key: str, start: str, end: str, known_at: str | None = None):
+    async def amk_timeline(
+        key: str,
+        start: str,
+        end: str,
+        known_at: str | None = None,
+        limit: int | None = None,
+        cursor: dict | None = None,
+    ):
         """Read a decision's recorded schedule for [start, end) using timezone-aware timestamps."""
         return await dispatch(
-            mem, "timeline", dict(key=key, start=start, end=end, known_at=known_at)
+            mem,
+            "timeline",
+            dict(
+                key=key,
+                start=start,
+                end=end,
+                known_at=known_at,
+                limit=limit,
+                cursor=cursor,
+            ),
         )
 
     @server.tool(annotations={"readOnlyHint": True})

@@ -353,3 +353,5 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     assert schedule["checksum"] == result["checksum"]
     assert schedule["segments"][1]["start"] == boundary
     print("PASS single-query schedule including nanosecond boundary")
+
+    run([python, ROOT / "eval/timeline_pages.py", binding["scope"]])
