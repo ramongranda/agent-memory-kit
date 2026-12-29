@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
       - name: Install pinned Basic Memory
         run: uv tool install --python 3.14 basic-memory==1.1.0
@@ -32,3 +34,10 @@ jobs:
           cargo run --locked -p amk --example lab -- patterns
           cargo run --locked -p amk --example lab -- runtime
           cargo run --locked -p amk --example lab -- publication
+      - name: Verify native trace and historical comparison adapters
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          cargo run --locked -p amk --example lab -- heldout --families 1 --notes 9 --backend-trace --out "$RUNNER_TEMP/trace.json"
+          jq -e '(.backend_trace | length) == 6 and all(.backend_trace[] | select(.answerable == false); any(.spans[]; .phase == "empty_result_readiness"))' "$RUNNER_TEMP/trace.json"
+          cargo run --locked -p amk --example lab -- heldout --families 1 --notes 9 --paired-latency --allow-empty-reason --out "$RUNNER_TEMP/paired.json"
+          jq -e '.correct == 6 and .cases == 6' "$RUNNER_TEMP/paired.json"

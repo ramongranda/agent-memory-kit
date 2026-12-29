@@ -166,12 +166,67 @@ fn python() -> Result<PathBuf> {
         .canonicalize()?;
     Ok(backend.with_file_name("python"))
 }
+/// Build against the stable ABI and import into the provider's own interpreter.
+/// Cargo uses the developer toolchain; the interpreter runs in the isolated lab HOME.
+async fn adapter(lab: &Fixture, baseline: Option<&Path>) -> Result<Command> {
+    let output = Command::new("cargo")
+        .current_dir(root())
+        .args([
+            "build",
+            "--locked",
+            "-p",
+            "amk-eval-bridge",
+            "--message-format=json-render-diagnostics",
+        ])
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .kill_on_drop(true)
+        .output()
+        .await?;
+    ensure!(
+        output.status.success(),
+        "could not build the native evaluation adapter: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let library = String::from_utf8(output.stdout)?
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|row| {
+            row["reason"] == "compiler-artifact" && row["target"]["name"] == "amk_eval_bridge"
+        })
+        .and_then(|row| {
+            row["filenames"]
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_str)
+                .map(PathBuf::from)
+                .find(|p| {
+                    p.extension()
+                        .is_some_and(|ext| ext == std::env::consts::DLL_EXTENSION)
+                })
+        })
+        .context("Cargo did not report the evaluation adapter library")?;
+    let dir = lab.home.path().join("adapter");
+    fs::create_dir(&dir)?;
+    std::os::unix::fs::symlink(library, dir.join("amk_eval_bridge.so"))?;
+    let mut paths = vec![dir];
+    let entry = if let Some(source) = baseline {
+        paths.push(source.to_owned());
+        "import amk_eval_bridge; amk_eval_bridge.historical()"
+    } else {
+        "import amk_eval_bridge; amk_eval_bridge.trace()"
+    };
+    let mut cmd = lab.command(python()?.to_str().context("invalid interpreter path")?)?;
+    cmd.env("PYTHONPATH", env::join_paths(paths)?)
+        .env("PYTHONNOUSERSITE", "1")
+        .args(["-P", "-B", "-c", entry]);
+    Ok(cmd)
+}
 async fn trace(lab: &Fixture, hit: &str, miss: &str) -> Result<Value> {
     let log = lab.home.path().join("spans");
     fs::write(&log, "")?;
-    let mut cmd = lab.command(python()?.to_str().unwrap())?;
-    cmd.arg(root().join("eval/adapters/trace_basic_memory.py"))
-        .env("AMK_SEARCH_TRACE", &log);
+    let mut cmd = adapter(lab, None).await?;
+    cmd.env("AMK_SEARCH_TRACE", &log);
     let session = Backend::start(lab, "atlas-lab", cmd).await?;
     let mut rows = Vec::new();
     for scope in [hit, miss, miss, hit, hit, miss] {
@@ -221,10 +276,8 @@ impl Historical {
                 .context("historical comparison requires full git history")?;
             fs::write(dir.join(format!("{name}.py")), source)?;
         }
-        let mut child = lab
-            .command(python()?.to_str().unwrap())?
-            .arg(root().join("eval/adapters/historical_runtime.py"))
-            .arg(dir)
+        let mut child = adapter(lab, Some(&dir))
+            .await?
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .kill_on_drop(true)

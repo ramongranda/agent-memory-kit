@@ -101,7 +101,7 @@ Launch the clients with their previous profiles. The optional components are the
 
 ## Scope and timeline load test
 
-Build the debug resolver with `cargo build --locked`. Run the Rust benchmark from the checkout with Basic Memory on PATH. The optional internal trace and historical comparison also use the interpreter from the Basic Memory installation.
+Build the debug resolver with `cargo build --locked`. Run the Rust benchmark from the checkout with Basic Memory on PATH. The optional internal trace and historical comparison build the Rust extension `amk_eval_bridge` with Cargo and load it into the interpreter supplied by Basic Memory. The trace uses CPython’s monitoring API to time coroutine calls across suspension and resumption. The historical comparison executes the original source from Git.
 
 ```bash
 cargo run --locked -p amk --example lab -- heldout --notes 1000 --out /tmp/heldout.json
