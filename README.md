@@ -41,8 +41,9 @@ Basic Memory is the shared retrieval layer. Bref is an optional desktop interfac
 ## Quick start
 
 ```bash
-git clone https://github.com/ramongranda/agent-memory-kit.git
-cd agent-memory-kit
+mkdir -p "$HOME/workspaces"
+git clone https://github.com/ramongranda/agent-memory-kit.git "$HOME/workspaces/agent-memory-kit"
+cd "$HOME/workspaces/agent-memory-kit"
 ./install.sh
 ```
 
@@ -55,6 +56,8 @@ Choose a different vault location with:
 ```
 
 The default vault is `~/Obsidian/SharedAgentMemory`. The Basic Memory project is named `global` by default.
+
+New and cloned software projects belong under `~/workspaces/`.
 
 ## Client support
 
@@ -132,4 +135,4 @@ Basic Memory and Bref are separate projects with their own licenses and release 
 
 ## Project status
 
-This repository is being assembled from a working local Ubuntu setup. The first release is focused on a safe, repeatable Ubuntu installer and documented MCP setup for multiple agents.
+The first release targets Ubuntu and Debian-based systems. The installer and documentation are in place; clean-machine validation across supported distributions is still pending.
