@@ -4,7 +4,7 @@
 
 The installer targets Ubuntu and Debian-based distributions with `apt`. Bref's native build dependencies are installed through `sudo apt-get`; the memory tools, generated client configuration, and vault remain in the current user's home directory.
 
-The initial build environment for this repository was Ubuntu 26.04.1. The installer has not yet been validated from a clean VM on every supported distribution.
+The full installer has passed on a clean Ubuntu 26.04.1 GitHub Actions runner, including the Bref build and simulated Codex/Copilot configuration checks. Other Debian-based distributions have not yet been validated.
 
 ## Install
 

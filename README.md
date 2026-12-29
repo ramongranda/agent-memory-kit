@@ -135,4 +135,4 @@ Basic Memory and Bref are separate projects with their own licenses and release 
 
 ## Project status
 
-The first release targets Ubuntu and Debian-based systems. The installer and documentation are in place; clean-machine validation across supported distributions is still pending.
+The full installer passed on a clean Ubuntu 26.04.1 GitHub Actions runner, including the Basic Memory setup, Bref build, and Codex/Copilot configuration checks. Other Debian-based distributions have not yet been validated.
