@@ -226,6 +226,13 @@ async def dispatch(mem, command, args):
     raise ValueError("unknown command")
 
 
+def pilot_script():
+    installed = Path(__file__).with_name("field-pilot.py")
+    if installed.is_file():
+        return installed
+    return Path(__file__).resolve().parents[1] / "scripts/field-pilot.py"
+
+
 def serve(mem, allow_hosted_handoff=False):
     from fastmcp import FastMCP
 
@@ -243,11 +250,8 @@ def serve(mem, allow_hosted_handoff=False):
     broker = Path(__file__).with_name("amk-credentials")
 
     async def pilot(*arguments):
-        script = Path(__file__).with_name("field-pilot.py")
-        if not script.is_file():
-            script = Path(__file__).resolve().parents[1] / "scripts/field-pilot.py"
         process = await asyncio.create_subprocess_exec(
-            sys.executable, str(script), "--repo", mem.p["worktree"], *arguments,
+            sys.executable, str(pilot_script()), "--repo", mem.p["worktree"], *arguments,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
         )
         output, error = await process.communicate()
@@ -491,6 +495,9 @@ def main():
         "credentials", help="manage workstation credentials and approved operations"
     )
     credentials.add_argument("arguments", nargs=argparse.REMAINDER)
+    pilot = sub.add_parser("pilot", help="manage this repository's field pilot")
+    pilot.add_argument("action", choices=("start", "status", "log", "close", "next"))
+    pilot.add_argument("arguments", nargs=argparse.REMAINDER)
     bind_parser = sub.add_parser("bind")
     bind_parser.add_argument("--project", default="global")
     bind_parser.add_argument("--scope")
@@ -551,6 +558,11 @@ def main():
     profile["worktree"] = subprocess.check_output(
         ["git", "-C", args.repo, "rev-parse", "--show-toplevel"], text=True
     ).strip()
+    if args.command == "pilot":
+        os.execv(sys.executable, [
+            sys.executable, str(pilot_script()), "--repo", profile["worktree"],
+            args.action, *args.arguments,
+        ])
     mem = Memory(profile)
     if args.command == "client-profile":
         launcher = shutil.which("amk")

@@ -54,7 +54,7 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     def pilot_mcp(action, arguments):
         return json.loads(run([python, ROOT / "eval/mcp_client.py", action], arguments))
 
-    pilot = [python, ROOT / "scripts/field-pilot.py"]
+    pilot = [python, ROOT / "amk_runtime/app.py", "pilot"]
     assert pilot_mcp("pilot-status", {}) == {"status": "not-started"}
     run([*pilot, "start"])
     event = str(uuid.uuid4())

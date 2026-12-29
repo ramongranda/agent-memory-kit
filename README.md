@@ -140,12 +140,12 @@ For the independent broker-backed handoff, enroll the two dedicated credentials 
 
 ## Field pilot and search diagnostics
 
-To observe one repository for seven days, run the field-pilot script from the kit checkout and point it at that repository. Bind the repository to the scoped runtime first. Record outcomes only after a genuine task provides evidence for them.
+To observe one repository for seven days, bind the repository to the scoped runtime and use the installed CLI. From within that repository you can omit `--repo`. Record outcomes only after a genuine task provides evidence for them.
 
 ```bash
-python3 scripts/field-pilot.py --repo "$HOME/workspaces/example" start
-python3 scripts/field-pilot.py --repo "$HOME/workspaces/example" status
-python3 scripts/field-pilot.py --repo "$HOME/workspaces/example" log reused "$(python3 -c 'import uuid; print(uuid.uuid4())')"
+amk --repo "$HOME/workspaces/example" pilot start
+amk --repo "$HOME/workspaces/example" pilot status
+amk --repo "$HOME/workspaces/example" pilot log reused "$(python3 -c 'import uuid; print(uuid.uuid4())')"
 ```
 
 For a verified cross-client reuse, run `log reused UUID --writer codex --reader copilot` with the original event UUID on retries. Each optional flag accepts `codex`, `copilot` or `other`. The per-period `reuse_directions` report includes same-client reuse. A missing endpoint is `unknown`; entries missing both, including historical observations, are `unattributed`. Only client categories are stored.
