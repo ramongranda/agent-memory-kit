@@ -1,8 +1,8 @@
 //! Installed CLI dispatch; paths are relative to the installed executable.
-use serde_json::Value;
-use sha2::{Digest, Sha256};
+use crate::binding::{git, profile};
+use clap::Parser;
 use std::{
-    env, fs, io,
+    fs, io,
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
     process::Command,
@@ -10,35 +10,8 @@ use std::{
 type Error = Box<dyn std::error::Error>;
 
 fn worktree(repo: &Path) -> Result<PathBuf, Error> {
-    let git = |args: &[&str]| -> Result<PathBuf, Error> {
-        let out = Command::new("git")
-            .arg("-C")
-            .arg(repo)
-            .args(args)
-            .output()?;
-        if !out.status.success() {
-            return Err("git repository unavailable".into());
-        }
-        Ok(PathBuf::from(
-            std::str::from_utf8(&out.stdout)?.trim_end_matches('\n'),
-        ))
-    };
-    let root = git(&["rev-parse", "--path-format=absolute", "--git-common-dir"])?.canonicalize()?;
-    let config = env::var_os("XDG_CONFIG_HOME")
-        .map(PathBuf::from)
-        .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        .ok_or("missing configuration directory")?;
-    let key = format!(
-        "{:x}.json",
-        Sha256::digest(root.as_os_str().as_encoded_bytes())
-    );
-    let profile: Value = serde_json::from_slice(&fs::read(
-        config.join("agent-memory-kit/profiles").join(key),
-    )?)?;
-    if profile["root"].as_str() != root.to_str() {
-        return Err("profile root mismatch".into());
-    }
-    git(&["rev-parse", "--show-toplevel"])
+    profile(repo)?;
+    Ok(git(repo, &["rev-parse", "--show-toplevel"])?)
 }
 pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
     let runtime = location.parent().ok_or("missing runtime directory")?;
@@ -55,6 +28,24 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
         tail = &tail[1..];
     }
     let err: io::Error = match tail.split_first() {
+        Some((action, rest)) if action == "bind" => {
+            println!("{}", crate::binding::bind(repo, runtime, rest)?);
+            return Ok(());
+        }
+        Some((action, rest)) if action == "client-profile" => {
+            println!(
+                "{}",
+                crate::client_profile::generate(rest, repo, &profile(repo)?)?
+            );
+            return Ok(());
+        }
+        Some((action, rest)) if action == "mcp" => {
+            let options = crate::mcp::Options::parse_from(
+                std::iter::once("mcp".to_owned()).chain(rest.iter().cloned()),
+            );
+            crate::mcp::serve(runtime, worktree(repo)?, options.allow_hosted_handoff)?;
+            return Ok(());
+        }
         Some((action, rest)) if action == "pilot" => Command::new(runtime.join("amk-pilot"))
             .arg("--repo")
             .arg(worktree(repo)?)

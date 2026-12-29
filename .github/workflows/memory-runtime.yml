@@ -8,7 +8,7 @@ permissions:
 jobs:
   isolated-memory:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -17,6 +17,7 @@ jobs:
       - name: Build and verify temporal resolver
         run: |
           cargo build --locked
+          cargo test --locked --workspace
           python3 eval/temporal.py
           python3 eval/passages.py
       - name: Test the Rust broker with a disposable desktop keyring

@@ -1,5 +1,8 @@
 //! Resolve one scoped decision at two points in time from JSON on stdin.
+mod binding;
+mod client_profile;
 mod launcher;
+mod mcp;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};

@@ -5,17 +5,14 @@ import json
 import os
 import sys
 import uuid
-from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-APP = Path(__file__).resolve().parents[1] / "amk_runtime/app.py"
-
 
 async def run():
     params = StdioServerParameters(
-        command=sys.executable, args=[str(APP), "mcp"], env=dict(os.environ)
+        command="amk", args=["mcp"], env=dict(os.environ)
     )
     if sys.argv[1:] in (["pilot-history"], ["pilot-log"], ["pilot-status"], ["record"], ["resolve-conflict"], ["regressions"], ["brief"]):
         tool = "amk_" + sys.argv[1].replace("-", "_")

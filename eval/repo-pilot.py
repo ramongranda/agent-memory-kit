@@ -39,8 +39,8 @@ TASKS = [
     (
         "profiles",
         "Locate MCP client profile generation",
-        "amk_runtime/integration.py",
-        "def client_profile(",
+        "crates/amk/src/client_profile.rs",
+        "pub fn generate(",
     ),
     (
         "installer",
