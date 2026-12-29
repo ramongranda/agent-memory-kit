@@ -139,7 +139,7 @@ fn visible(src: &Source, name: &str) -> Result<bool> {
     }
     Ok(true)
 }
-fn paths(profile: &Value, src: &Source, root: &str) -> Result<BTreeSet<String>> {
+pub(crate) fn paths(profile: &Value, src: &Source, root: &str) -> Result<BTreeSet<String>> {
     let mut found = BTreeSet::new();
     let mut dirs = vec![src.vault.join(root)];
     while let Some(dir) = dirs.pop() {

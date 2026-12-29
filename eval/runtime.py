@@ -41,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     def cli(action, payload=None):
         try:
             return json.loads(
-                run([python, ROOT / "amk_runtime/app.py", action], payload)
+                run(["amk", action], payload)
             )
         except subprocess.CalledProcessError as e:
             raise RuntimeError(e.stderr[-4000:]) from e
@@ -49,12 +49,12 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     run(["git", "init", "-q"])
     run([backend, "project", "add", "atlas-lab", str(vault), "--local"])
     binding = json.loads(
-        run([python, ROOT / "amk_runtime/app.py", "bind", "--project", "atlas-lab"])
+        run(["amk", "bind", "--project", "atlas-lab"])
     )
     def pilot_mcp(action, arguments):
         return json.loads(run([python, ROOT / "eval/mcp_client.py", action], arguments))
 
-    pilot = [python, ROOT / "amk_runtime/app.py", "pilot"]
+    pilot = ["amk", "pilot"]
     assert pilot_mcp("pilot-status", {}) == {"status": "not-started"}
     run([*pilot, "start"])
     event = str(uuid.uuid4())
@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     repo = Path(tmp) / "second"
     repo.mkdir()
     run(["git", "init", "-q"])
-    run([python, ROOT / "amk_runtime/app.py", "bind", "--project", "atlas-lab"])
+    run(["amk", "bind", "--project", "atlas-lab"])
     run([*pilot, "start"])
     assert pilot_mcp("pilot-status", {})["observations"] == 0
     repo = original_repo
@@ -204,7 +204,7 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
 
     def verify_key(key):
         cli_report = json.loads(
-            run([python, ROOT / "amk_runtime/app.py", "regressions", "--key", key])
+            run(["amk", "regressions", "--key", key])
         )
         mcp_report = json.loads(
             run([python, ROOT / "eval/mcp_client.py", "regressions"], {"key": key})
@@ -304,7 +304,7 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     )
     assert cli("propose", recipe)["status"] == "proposed"
     assert cli("recipe", dict(name="export-fix"))["status"] == "review"
-    view = run([python, ROOT / "amk_runtime/app.py", "inspect"])
+    view = run(["amk", "inspect"])
     assert "export-fix" in view and "review" in view
     source = cli("review", dict(key="mcp-fix"))
     cli("forget", dict(key="mcp-fix", checksum=source["checksum"], apply=True))

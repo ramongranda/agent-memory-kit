@@ -6,8 +6,11 @@ mod brief;
 mod brief_eval;
 mod client_profile;
 mod launcher;
+mod maintenance;
 mod mcp;
 mod passages;
+mod patterns;
+mod publication;
 mod record;
 mod revisions;
 use chrono::{DateTime, Utc};
@@ -196,7 +199,20 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args != ["resolve"] && args != ["timeline"] {
         return launcher::dispatch(&args, &std::env::current_exe()?);
     }
-    let request = serde_json::from_reader(std::io::stdin().lock())?;
+    let input: Value = serde_json::from_reader(std::io::stdin().lock())?;
+    if args == ["timeline"] && input.get("revisions").is_none() {
+        let repo = std::env::current_dir()?;
+        let profile = binding::profile(&repo)?;
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        println!(
+            "{}",
+            rt.block_on(revisions::one(&profile, &repo, "timeline", &input))?
+        );
+        return Ok(());
+    }
+    let request = serde_json::from_value(input)?;
     println!("{}", resolve(&request, args == ["timeline"])?);
     Ok(())
 }

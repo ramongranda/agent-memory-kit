@@ -63,7 +63,7 @@ pub(crate) fn fingerprints(repo: &Path, files: &[String]) -> Result<Value> {
     }
     Ok(result)
 }
-async fn writer(source: &Source) -> Result<File> {
+pub(crate) async fn writer(source: &Source) -> Result<File> {
     fs::DirBuilder::new()
         .recursive(true)
         .mode(0o700)
@@ -90,7 +90,7 @@ pub(crate) fn resolve(rows: &[Value], src: &Source, at: &str, stamp: &str) -> Re
     )?;
     crate::resolve(&query, false).map_err(|e| anyhow!("{e}"))
 }
-fn validate_workflow(flow: &Value) -> Result<()> {
+pub(crate) fn validate_workflow(flow: &Value) -> Result<()> {
     static LABEL: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\z").unwrap()
     });
@@ -361,9 +361,17 @@ pub async fn write(
     let mut result = json!({"status":if checksum.is_null(){"created"}else{"updated"},"checksum":updated,"revision":op});
     if workflow["outcome"] == "verified" {
         // The observation has committed. A failed suggestion must never invite a duplicate write.
-        match crate::mcp::workflow_candidate(repo, &src.key, &op).await {
-            Ok(candidate) if !candidate.is_null() => result["skill_proposal"] = candidate,
-            Ok(_) => {}
+        match crate::patterns::scan(session, profile, repo, Some((&src.key, &op))).await {
+            Ok(candidates) => {
+                if let Some(candidate) = candidates.into_iter().find(|c| {
+                    c["support"] == 3
+                        && c["keys"]
+                            .as_array()
+                            .is_some_and(|a| a.contains(&json!(src.key)))
+                }) {
+                    result["skill_proposal"] = candidate;
+                }
+            }
             Err(_) => result["pattern_status"] = json!("unavailable"),
         }
     }

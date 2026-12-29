@@ -13,7 +13,6 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "amk_runtime"))
 from native_brief import Memory
 
 # The marker verifies that the target implements the requested operation.
@@ -27,14 +26,14 @@ TASKS = [
     (
         "recipes",
         "Locate recipe evidence review",
-        "amk_runtime/recipes.py",
-        "async def review(",
+        "crates/amk/src/maintenance.rs",
+        "async fn recipe(",
     ),
     (
         "publication",
         "Locate cross repository publication approval",
-        "amk_runtime/promotion.py",
-        "async def publish(",
+        "crates/amk/src/publication.rs",
+        "async fn publish(",
     ),
     (
         "profiles",
@@ -51,13 +50,13 @@ TASKS = [
     (
         "handoff",
         "Locate hosted client handoff verification",
-        "eval/hosted-handoff.py",
+        "crates/amk/src/bin/amk-handoff.rs",
         "AMK_LAB_CODEX_API_KEY",
     ),
     (
         "restore",
         "Locate portable vault restoration checks",
-        "eval/portability.py",
+        "crates/amk/examples/lab.rs",
         "reindex",
     ),
     (
@@ -69,7 +68,7 @@ TASKS = [
     (
         "timeline",
         "Locate temporal regression fixtures runner",
-        "eval/temporal.py",
+        "crates/amk/tests/temporal.rs",
         "resolve",
     ),
     (

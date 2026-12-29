@@ -45,18 +45,16 @@ fn handoff(collection: &Collection) -> Result<()> {
     let copilot = credential(collection, "copilot")?;
     let script = std::env::current_exe()
         .map_err(|_| "installation unavailable")?
-        .with_file_name("hosted-handoff.py");
+        .with_file_name("amk-handoff");
     if !script.is_file() {
         return Err("install the runtime before running the handoff");
     }
     let approved_path = std::fs::read_to_string(script.with_file_name("handoff-path"))
         .map_err(|_| "installed client paths unavailable")?;
-    let mut child = Command::new("/usr/bin/python3")
+    let mut child = Command::new(&script)
         .env_clear()
         .env("PATH", approved_path.trim())
         .env("LANG", "C.UTF-8")
-        .arg("-I")
-        .arg(script)
         .arg("--credential-stdin")
         .stdin(Stdio::piped())
         .spawn()

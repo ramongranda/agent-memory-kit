@@ -7,9 +7,9 @@ AMK supplies nine portable workflows. The [SkyVektor pack](https://github.com/ra
 Use Python 3.10+ from the AMK root. Inspect the selected revisions first. Omit `--skyvektor ../skyvektor` to install only AMK. Specify each desired client explicitly.
 
 ```sh
-python3 scripts/skills.py validate --skyvektor ../skyvektor
-python3 scripts/skills.py install --skyvektor ../skyvektor --client codex --client copilot --client opencode --client claude
-python3 scripts/skills.py check --skyvektor ../skyvektor --client codex --client copilot --client opencode --client claude
+cargo run --locked -p amk-setup --bin amk-skills -- validate --skyvektor ../skyvektor
+cargo run --locked -p amk-setup --bin amk-skills -- install --skyvektor ../skyvektor --client codex --client copilot --client opencode --client claude
+cargo run --locked -p amk-setup --bin amk-skills -- check --skyvektor ../skyvektor --client codex --client copilot --client opencode --client claude
 python3 scripts/check-skills.py codex --skyvektor ../skyvektor
 ```
 

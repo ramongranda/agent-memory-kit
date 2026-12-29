@@ -46,6 +46,7 @@ dependencies = [
  "jsonschema",
  "regex",
  "rmcp",
+ "rpassword",
  "rustix",
  "serde",
  "serde_json",
@@ -54,6 +55,7 @@ dependencies = [
  "tokio",
  "unicode-casefold",
  "uuid",
+ "zeroize",
 ]
 
 [[package]]
@@ -78,6 +80,18 @@ dependencies = [
  "sha2 0.10.9",
  "tempfile",
  "uuid",
+]
+
+[[package]]
+name = "amk-setup"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
 ]
 
 [[package]]

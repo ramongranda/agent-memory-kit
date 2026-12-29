@@ -2,7 +2,7 @@
 use crate::binding::{git, profile};
 use clap::Parser;
 use std::{
-    fs, io,
+    io,
     os::unix::process::CommandExt,
     path::{Path, PathBuf},
     process::Command,
@@ -31,27 +31,61 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
         Some((action, rest))
             if matches!(
                 action.as_str(),
-                "record" | "resolve-conflict" | "review" | "compare" | "brief" | "expand"
+                "record"
+                    | "resolve-conflict"
+                    | "review"
+                    | "compare"
+                    | "brief"
+                    | "expand"
+                    | "timeline"
+                    | "regressions"
+                    | "inspect"
+                    | "recipe"
+                    | "propose"
+                    | "inventory"
+                    | "patterns"
+                    | "draft-skill"
+                    | "stage-global"
+                    | "publish-global"
+                    | "forget"
             ) =>
         {
-            let name = match action.as_str() {
-                "record" => "amk record",
-                "brief" => "amk brief",
-                "expand" => "amk expand",
-                "resolve-conflict" => "amk resolve-conflict",
-                "review" => "amk review",
-                _ => "amk compare",
-            };
-            clap::Command::new(name)
-                .get_matches_from(std::iter::once(name).chain(rest.iter().map(String::as_str)));
-            let input: serde_json::Value = serde_json::from_reader(io::stdin().lock())?;
+            if matches!(rest, [flag] if flag=="--help"||flag=="-h") {
+                let usage = match action.as_str() {
+                    "regressions" => "[--key KEY]",
+                    "draft-skill" => "PIN",
+                    "publish-global" => "DRAFT",
+                    "inventory" | "inspect" | "patterns" => "",
+                    _ => "< request.json",
+                };
+                println!("Usage: amk {action} {usage}");
+                return Ok(());
+            }
             let profile = profile(repo)?;
+            let input = match (action.as_str(), rest) {
+                ("regressions", []) | ("inspect", []) | ("inventory", []) | ("patterns", []) => {
+                    serde_json::json!({})
+                }
+                ("regressions", [flag, key]) if flag == "--key" => serde_json::json!({"key":key}),
+                ("draft-skill", [pin]) => serde_json::json!({"pin":pin}),
+                ("publish-global", [draft]) => serde_json::json!({"draft":draft}),
+                (_, []) => serde_json::from_reader(io::stdin().lock())?,
+                _ => return Err("unexpected arguments".into()),
+            };
+            if action == "inventory" {
+                println!("{}", crate::maintenance::inventory(&profile)?);
+                return Ok(());
+            }
             let tree = git(repo, &["rev-parse", "--show-toplevel"])?;
             let rt = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()?;
             let result = rt.block_on(crate::revisions::one(&profile, &tree, action, &input))?;
-            println!("{result}");
+            if let Some(text) = result.as_str() {
+                println!("{text}")
+            } else {
+                println!("{result}")
+            }
             return Ok(());
         }
         Some((action, rest)) if action == "doctor" => {
@@ -89,12 +123,28 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
                 .args(rest)
                 .exec()
         }
-        _ => {
-            let interpreter = fs::read_to_string(runtime.join("backend-interpreter"))?;
-            Command::new(interpreter.trim_end())
-                .arg(runtime.join("app.py"))
-                .args(args)
+        Some((action, rest)) if action == "web-handoff" => {
+            let profiles = match rest {
+                [] => std::env::var_os("XDG_CONFIG_HOME")
+                    .map(PathBuf::from)
+                    .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+                    .ok_or("missing home")?
+                    .join("agent-memory-kit/field-trial-with-handoff"),
+                [flag, path] if flag == "--profiles" => PathBuf::from(path),
+                _ => return Err("usage: amk web-handoff [--profiles DIR]".into()),
+            };
+            Command::new(runtime.join("amk-handoff"))
+                .arg("--web-profiles")
+                .arg(profiles)
                 .exec()
+        }
+        _ => {
+            let usage="amk [--repo DIR] <bind|brief|record|review|compare|expand|timeline|resolve-conflict|regressions|inspect|inventory|forget|propose|recipe|patterns|draft-skill|stage-global|publish-global|doctor|client-profile|mcp|pilot|credentials|web-handoff>";
+            if tail.is_empty() || matches!(tail[0].as_str(), "--help" | "-h") {
+                println!("{usage}");
+                return Ok(());
+            }
+            return Err(usage.into());
         }
     };
     Err(err.into())

@@ -1,10 +1,10 @@
 # Scoped local memory
 
-The optional `amk` CLI and MCP server share one Python adapter to Basic Memory 1.1.0 and a Rust decision resolver. One server process serves each client and keeps its backend connection open. Markdown holds the evidence. Open the same files in Bref to inspect revisions and sources.
+The optional `amk` CLI and MCP server use the Rust MCP client to access Basic Memory 1.1.0 and resolve decisions in Rust. One server process serves each client and keeps its backend connection open. Markdown holds the evidence. Open the same files in Bref to inspect revisions and sources.
 
 ## Install and bind
 
-Install the stable Rust toolchain with Cargo first. The installer uses the Python interpreter in the uv environment that supplies Basic Memory.
+Install the stable Rust toolchain with Cargo first. Basic Memory runs as a separate stdio service. The installed AMK executables are native binaries.
 
 ```bash
 ./install.sh --with-amk
@@ -85,9 +85,9 @@ Use `amk forget` with the key and checksum for a preview, then include `"apply":
 
 ```bash
 cargo build --locked
-python3 eval/temporal.py
+cargo test --locked -p amk --test temporal
 python3 eval/runtime.py
-python3 eval/client-registration.py
+cargo run --locked -p amk --example lab -- registration
 python3 tools/lab/replay.py --mode hybrid --weights "$HOME/.basic-memory/fastembed_cache" --variant B --out out/B
 python3 tools/lab/replay.py --mode hybrid --weights "$HOME/.basic-memory/fastembed_cache" --variant C --out out/C
 python3 tools/lab/score.py --baseline out/B --candidate out/C --report out/report.md
@@ -130,7 +130,7 @@ The draft stays under the user's private state directory. Pending drafts expire 
 
 ## Restore an offline text profile
 
-For a synthetic transfer, run `python3 eval/portability.py seed /tmp/amk-fixture` on the source machine. Copy that generated fixture directory and run `python3 eval/portability.py restore /tmp/amk-fixture` on the target with the runtime installed. The fixture deliberately includes an old snapshot of a forgotten note. The check verifies the current decision and the continued suppression of that snapshot after rebuilding search. For an offline restoration, register the empty destination project first, copy the Markdown and deletion markers, then run `basic-memory reindex --search --project PROJECT`. Bind the new checkout using the original scope UUID.
+For a synthetic transfer, run `cargo run --locked -p amk --example lab -- seed /tmp/amk-fixture` on the source machine. Copy that generated fixture directory and run `cargo run --locked -p amk --example lab -- restore /tmp/amk-fixture` on the target with the runtime installed. The fixture deliberately includes an old snapshot of a forgotten note. The check verifies the current decision and the continued suppression of that snapshot after rebuilding search. For an offline restoration, register the empty destination project first, copy the Markdown and deletion markers, then run `basic-memory reindex --search --project PROJECT`. Bind the new checkout using the original scope UUID.
 
 Current queries include changed worktree paths, including both names of a detected Git rename. Historical queries use only explicitly supplied file paths. Use `--ignore-worktree` when binding to disable automatic path collection. File contents stay out of the retrieval query.
 
@@ -138,7 +138,7 @@ Current queries include changed worktree paths, including both names of a detect
 
 `amk web-handoff` reuses browser-authenticated Codex and Copilot pilot profiles with disposable MCP data. Use `--profiles DIRECTORY` to select the parent of a different dedicated profile pair. See the [browser setup and pass criteria](../README.md#repeat-the-handoff-with-browser-authenticated-clients).
 
-`python3 eval/hosted-handoff.py` runs Codex → Copilot and Copilot → Codex in separate clean profiles using two random synthetic decisions. It checks the stored record, the reader's answer and the MCP tool names actually invoked. To enable it, supply dedicated lab credentials through `AMK_LAB_CODEX_API_KEY` and `AMK_LAB_COPILOT_TOKEN`. Alternatively, run `python3 eval/hosted-handoff.py --prompt` in your own interactive terminal and enter the two credentials at the hidden prompts. Without credentials the result is `not_run`. The two independent stdio client tests and CLI registration checks can run locally without hosted credentials.
+`cargo run --locked -p amk --bin amk-handoff --` runs Codex → Copilot and Copilot → Codex in separate clean profiles using two random synthetic decisions. It checks the stored record, the reader's answer and the MCP tool names actually invoked. To enable it, supply dedicated lab credentials through `AMK_LAB_CODEX_API_KEY` and `AMK_LAB_COPILOT_TOKEN`. Alternatively, run `cargo run --locked -p amk --bin amk-handoff -- --prompt` in your own interactive terminal and enter the two credentials at the hidden prompts. Without credentials the result is `not_run`. The two independent stdio client tests and CLI registration checks can run locally without hosted credentials.
 
 ## Repository maintenance pilot and query profiling
 

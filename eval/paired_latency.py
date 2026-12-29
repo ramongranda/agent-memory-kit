@@ -17,22 +17,24 @@ async def compare(root, checkout, profile, scopes, call, current, stamp):
     path.write_bytes(source)
     spec = importlib.util.spec_from_file_location("baseline_runtime", path)
     module = importlib.util.module_from_spec(spec)
-    # Load the historical reader with its matching passage implementation.
-    historical_sections = subprocess.check_output(
-        ["git", "-C", str(checkout), "show", f"{BASELINE}:amk_runtime/sections.py"]
-    )
     from types import ModuleType
-    sections = ModuleType("sections")
-    exec(compile(historical_sections, "baseline_sections.py", "exec"), sections.__dict__)
-    previous = sys.modules.get("sections")
+    previous = {}
     try:
-        sys.modules["sections"] = sections
+        for name in ("sections", "promotion"):
+            previous[name] = sys.modules.get(name)
+            helper = ModuleType(name)
+            src = subprocess.check_output(
+                ["git", "-C", str(checkout), "show", f"{BASELINE}:amk_runtime/{name}.py"]
+            )
+            exec(compile(src, f"baseline_{name}.py", "exec"), helper.__dict__)
+            sys.modules[name] = helper
         spec.loader.exec_module(module)
     finally:
-        if previous is None:
-            sys.modules.pop("sections")
-        else:
-            sys.modules["sections"] = previous
+        for name, old in previous.items():
+            if old is None:
+                sys.modules.pop(name, None)
+            else:
+                sys.modules[name] = old
     rows = []
     for family, worlds in enumerate(scopes):
         for world, (scope, queries) in enumerate(worlds):

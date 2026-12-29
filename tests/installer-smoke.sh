@@ -72,9 +72,9 @@ grep -q 'BEGIN agent-memory-kit managed section' "$HOME/.codex/AGENTS.md"
 grep -q 'BEGIN agent-memory-kit managed section' "$HOME/.copilot/copilot-instructions.md"
 grep -q 'basic-memory' "$HOME/codex-mcp-args"
 
-python3 "$REPO_ROOT/scripts/merge-instructions.py" \
+"$REPO_ROOT/target/release/amk-setup" instructions \
   "$HOME/.codex/AGENTS.md" "$REPO_ROOT/templates/shared-memory-instructions.md"
-python3 "$REPO_ROOT/scripts/merge-copilot-mcp.py" \
+"$REPO_ROOT/target/release/amk-setup" copilot \
   "$HOME/.copilot/mcp-config.json" "$HOME/.local/bin/basic-memory" global
 
 [[ "$(grep -c 'BEGIN agent-memory-kit managed section' "$HOME/.codex/AGENTS.md")" == 1 ]]

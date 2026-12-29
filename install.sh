@@ -137,23 +137,7 @@ ensure_basic_memory() {
 prepare_vault() {
   local projects_json
   projects_json="$(basic-memory project list --local --json)"
-  if python3 - "$projects_json" "$PROJECT_NAME" "$VAULT_PATH" <<'PY'
-import json
-import os
-import sys
-
-data = json.loads(sys.argv[1])
-name, expected = sys.argv[2], os.path.realpath(sys.argv[3])
-project = next((p for p in data.get("projects", []) if p.get("name") == name), None)
-if project is None:
-    raise SystemExit(3)
-actual = os.path.realpath(os.path.expanduser(project.get("local_path") or project.get("path") or ""))
-if actual != expected:
-    print(f"Project {name!r} already points to {actual}, not {expected}.", file=sys.stderr)
-    print("No existing project path was changed. Choose another project name or move it explicitly.", file=sys.stderr)
-    raise SystemExit(2)
-print(f"Using Basic Memory project {name!r} at {expected}")
-PY
+  if "$SETUP_BIN" project "$PROJECT_NAME" "$VAULT_PATH" <<<"$projects_json"
   then
     :
   else
@@ -175,10 +159,10 @@ PY
 preflight_clients() {
   CODEX_MEMORY_STATE=absent
   if command -v codex >/dev/null; then
-    CODEX_MEMORY_STATE="$(codex mcp list --json | python3 "$SCRIPT_DIR/scripts/check-codex-mcp.py" "$BASIC_MEMORY_BIN" "$PROJECT_NAME")"
+    CODEX_MEMORY_STATE="$(codex mcp list --json | "$SETUP_BIN" codex "$BASIC_MEMORY_BIN" "$PROJECT_NAME")"
   fi
   if has_copilot; then
-    python3 "$SCRIPT_DIR/scripts/merge-copilot-mcp.py" "$HOME/.copilot/mcp-config.json" "$BASIC_MEMORY_BIN" "$PROJECT_NAME" --check
+    "$SETUP_BIN" copilot "$HOME/.copilot/mcp-config.json" "$BASIC_MEMORY_BIN" "$PROJECT_NAME" --check
   fi
 }
 
@@ -194,16 +178,16 @@ configure_codex() {
     codex mcp add --env BASIC_MEMORY_NO_PROMOS=1 basic-memory -- \
       "$BASIC_MEMORY_BIN" mcp --project "$PROJECT_NAME"
   fi
-  python3 "$SCRIPT_DIR/scripts/merge-instructions.py" \
+  "$SETUP_BIN" instructions \
     "$HOME/.codex/AGENTS.md" "$SCRIPT_DIR/templates/shared-memory-instructions.md" --project "$PROJECT_NAME"
 }
 
 configure_copilot() {
   has_copilot || return 0
 
-  python3 "$SCRIPT_DIR/scripts/merge-copilot-mcp.py" \
+  "$SETUP_BIN" copilot \
     "$HOME/.copilot/mcp-config.json" "$BASIC_MEMORY_BIN" "$PROJECT_NAME"
-  python3 "$SCRIPT_DIR/scripts/merge-instructions.py" \
+  "$SETUP_BIN" instructions \
     "$HOME/.copilot/copilot-instructions.md" "$SCRIPT_DIR/templates/shared-memory-instructions.md" --project "$PROJECT_NAME"
 }
 
@@ -269,6 +253,18 @@ EOF
 
 printf 'Shared vault: %s\n' "$VAULT_PATH"
 ensure_basic_memory
+# A prebuilt helper also supports machines without a Rust toolchain.
+SETUP_BIN="${AMK_SETUP_BIN:-$SCRIPT_DIR/target/release/amk-setup}"
+if [[ -z "${AMK_SETUP_BIN:-}" ]]; then
+  if ! cargo --version >/dev/null 2>&1; then
+    setup_bootstrap="$(mktemp -d)"
+    curl -fsSL https://sh.rustup.rs -o "$setup_bootstrap/rustup-init.sh"
+    sh "$setup_bootstrap/rustup-init.sh" -y --profile minimal --no-modify-path --default-toolchain stable
+    rm -rf -- "$setup_bootstrap"
+    export PATH="$HOME/.cargo/bin:$PATH"
+  fi
+  cargo build --locked --release --manifest-path "$SCRIPT_DIR/Cargo.toml" --target-dir "$SCRIPT_DIR/target" -p amk-setup
+fi
 preflight_clients
 prepare_vault
 configure_codex

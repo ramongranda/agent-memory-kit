@@ -8,8 +8,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "amk_runtime"))
-from runtime import Memory
+from backend_session import Memory
 
 
 async def probe(profile, positive, negative):

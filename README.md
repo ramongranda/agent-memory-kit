@@ -2,7 +2,7 @@
 
 **A local-first, shared Markdown memory vault for coding agents.** Connect Codex, GitHub Copilot, and other MCP-compatible clients to one knowledge base, then browse the same notes in Bref or any Markdown editor.
 
-The Ubuntu installer sets up a shared vault and client connections. An optional Rust and Python runtime adds scoped search, decision history, source checks and human-reviewed sharing across repositories.
+The Ubuntu installer sets up a shared vault and client connections. An optional Rust runtime adds scoped search, decision history, source checks and human-reviewed sharing across repositories.
 
 [Agent skills](docs/skills.md) · Nine scoped workflows, optional SkyVektor integration and a shared installer for four clients.
 
@@ -76,11 +76,11 @@ New and cloned software projects belong under `~/workspaces/`.
 
 ## Scoped decisions and cross-session recall
 
-The optional Rust and Python runtime records sourced decisions, tracks retroactive corrections, and serves compact evidence through MCP. When a brief flags competing decisions, agents can use `amk compare` or the MCP tool `amk_compare` to read both versions and cite their sources. An explicit `resolve-conflict` operation supersedes the reviewed alternatives and preserves their history. It includes a disposable local evaluation lab. See the [runtime guide](docs/scoped-memory.md), [implementation plan](docs/local-memory-plan.es.md), and [validation results](eval/reports/validation.md).
+The optional Rust runtime records sourced decisions, tracks retroactive corrections, and serves compact evidence through MCP. When a brief flags competing decisions, agents can use `amk compare` or the MCP tool `amk_compare` to read both versions and cite their sources. An explicit `resolve-conflict` operation supersedes the reviewed alternatives and preserves their history. It includes a disposable local evaluation lab. See the [runtime guide](docs/scoped-memory.md), [implementation plan](docs/local-memory-plan.es.md), and [validation results](eval/reports/validation.md).
 
 ## Reusable credentials on Ubuntu
 
-The installed `amk mcp` server uses the Rust MCP SDK over stdio. Repository binding, Codex and Copilot profile generation, tool discovery, pilot operations and credential enrollment status run in Rust. Binding looks up the configured vault through the Basic Memory CLI. The Rust `amk doctor` client verifies the local vault mapping and exercises search through Basic Memory’s stdio MCP interface. Recording, conflict resolution, review and comparison use the Rust client directly. The MCP server reuses its Basic Memory connection. Both the CLI and MCP run scoped brief retrieval in Rust, including Markdown passages, wikilinks, historical revisions, changed-file anchors and byte budgets. Expanding cited passages and revisions also runs in Rust and rechecks the supplied checksum. Workflow discovery still uses the kit’s Python worker. The hosted handoff tool is available only in profiles launched with `--allow-hosted-handoff`.
+The installed `amk mcp` server uses the Rust MCP SDK over stdio. Repository binding, Codex and Copilot profile generation, tool discovery, pilot operations and credential enrollment status run in Rust. Binding looks up the configured vault through the Basic Memory CLI. The Rust `amk doctor` client verifies the local vault mapping and exercises search through Basic Memory’s stdio MCP interface. Recording, conflict resolution, review and comparison use the Rust client directly. The MCP server reuses its Basic Memory connection. Both the CLI and MCP run scoped brief retrieval in Rust, including Markdown passages, wikilinks, historical revisions, changed-file anchors and byte budgets. Expanding cited passages and revisions also runs in Rust and rechecks the supplied checksum. The same Rust client handles workflow discovery, recipe review, timeline pagination and regression checks. Basic Memory is an external Python service. The hosted handoff tool is available only in profiles launched with `--allow-hosted-handoff`.
 
 Install the optional runtime with `./install.sh --with-amk`. If Basic Memory is already installed in its uv tool environment, run `scripts/install-runtime.sh` from the checkout. The build requires Cargo and Rust 1.89 or later. For credentials, the desktop session must provide a persistent default Secret Service collection, such as a GNOME login keyring protected by a password. Install the Codex and Copilot CLIs before installing the runtime to capture their executable directories. Rerun the runtime installer if either CLI moves.
 
@@ -151,7 +151,7 @@ amk web-handoff
 
 For another dedicated pair, run `amk web-handoff --profiles /absolute/path/to/pair`. The command retains the native authentication in each client. It creates a disposable repository and vault and grants the lab server's read and record tools for this invocation. Each client writes one random decision. The verifier traces the MCP tool names and checks the value actually returned by the other client. A successful run prints `pass: codex to copilot` and `pass: copilot to codex`. The installed command passed in both directions on the pilot workstation. Browser approval and provider access are needed again if a native session expires.
 
-For the independent broker-backed handoff, enroll the two dedicated credentials as described above. For a one-time key-based run, `python3 eval/hosted-handoff.py --prompt` accepts them privately.
+For the independent broker-backed handoff, enroll the two dedicated credentials as described above. For a one-time key-based run, `cargo run --locked -p amk --bin amk-handoff -- --prompt` accepts them privately.
 
 ## Field pilot and search diagnostics
 

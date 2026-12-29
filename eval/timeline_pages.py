@@ -12,7 +12,6 @@ from pathlib import Path
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-APP = Path(__file__).resolve().parents[1] / "amk_runtime/app.py"
 KEY = "timeline-pages"
 
 
@@ -58,13 +57,13 @@ async def run(scope):
     query = dict(key=KEY, start=instant(0), end=instant(100))
     first = json.loads(
         subprocess.check_output(
-            [sys.executable, APP, "timeline"],
+            ["amk", "timeline"],
             input=json.dumps(dict(query, limit=10)),
             text=True,
         )
     )
     params = StdioServerParameters(
-        command=sys.executable, args=[str(APP), "mcp"], env=dict(os.environ)
+        command="amk", args=["mcp"], env=dict(os.environ)
     )
     async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
         await session.initialize()

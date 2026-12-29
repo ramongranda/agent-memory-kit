@@ -13,48 +13,6 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = ROOT / "amk_runtime/app.py"
-
-
-def check_grouping():
-    sys.path.insert(0, str(APP.parent))
-    import patterns
-
-    flow = {"context": "build", "steps": ["lint", "compile"], "outcome": "verified"}
-    rows = [
-        ({"key": str(i), "source": str(i), "id": str(i), "workflow": flow}, "hash")
-        for i in range(3)
-    ]
-    assert patterns.group("a", rows, set()) != patterns.group("b", rows, set())
-    assert not patterns.group("a", rows, {patterns.validate(flow)})
-    for step in ["inspect", "check-status", "execute", "approve"]:
-        alternate = dict(flow, steps=["lint", step, "compile"])
-        mixed = rows[:2] + [(dict(rows[2][0], workflow=alternate), "hash")]
-        proposals = patterns.group("a", mixed, set())
-        if step in {"inspect", "check-status"}:
-            assert len(proposals) == 1 and proposals[0]["variant"] == alternate["steps"]
-            assert not patterns.group("a", mixed, {patterns.validate(alternate)})
-            assert not patterns.group("a", mixed, {patterns.validate(flow)})
-        else:
-            assert not proposals
-    for change in [
-        {"id": "0"},
-        {"source": " 1 "},
-        {"workflow": dict(flow, context="other")},
-        {"workflow": dict(flow, steps=["compile", "lint"])},
-        {"workflow": dict(flow, outcome="failed")},
-    ]:
-        assert not patterns.group(
-            "a", rows[:2] + [(rows[2][0] | change, "hash")], set()
-        )
-    for steps in [["lint"], ["lint", "run shell"], ["lint", "../raw"], ["lint"] * 33]:
-        try:
-            patterns.validate(dict(flow, steps=steps))
-        except ValueError:
-            continue
-        raise AssertionError("unsafe workflow accepted")
-
-
 async def exercise(home):
     repo = home / "repo"
     repo.mkdir()
@@ -83,16 +41,16 @@ async def exercise(home):
         ).stdout
 
     def cli(*args, data=None):
-        return json.loads(run(sys.executable, APP, *args, data=data))
+        return json.loads(run("amk", *args, data=data))
 
     run("git", "init", "-q")
     vault = home / "vault"
     vault.mkdir()
     run(backend, "project", "add", "pattern-lab", vault, "--local")
     cli("bind", "--project", "pattern-lab")
-    run(sys.executable, APP, "mcp")  # EOF must close the backend cleanly.
+    run("amk", "mcp")  # EOF must close the backend cleanly.
     params = StdioServerParameters(
-        command=sys.executable, args=[str(APP), "mcp"], cwd=str(repo), env=env
+        command="amk", args=["mcp"], cwd=str(repo), env=env
     )
     async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
         await session.initialize()
@@ -167,6 +125,5 @@ async def exercise(home):
 
 
 if __name__ == "__main__":
-    check_grouping()
     with tempfile.TemporaryDirectory() as tmp:
         asyncio.run(exercise(Path(tmp)))

@@ -49,6 +49,7 @@ AGENT_MEMORY_PROJECT=global \
 `BREF_REF` should name a Bref git tag. `AGENT_MEMORY_INSTALL_ROOT` changes Bref's user-level installation directory. `AGENT_MEMORY_VAULT` changes the default vault path; `--vault` takes precedence.
 
 ## What the installer changes
+The installer builds the Rust client-configuration helper with Cargo. If Cargo is missing, it bootstraps the stable toolchain through rustup. Set `AMK_SETUP_BIN` to an existing trusted `amk-setup` executable to skip this build.
 
 - Installs Bref's apt build prerequisites when Bref is enabled.
 - Installs Basic Memory with `uv` only if no `basic-memory` command is already available.

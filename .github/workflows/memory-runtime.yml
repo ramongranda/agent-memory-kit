@@ -18,7 +18,6 @@ jobs:
         run: |
           cargo build --locked
           cargo test --locked --workspace
-          python3 eval/temporal.py
       - name: Test the Rust broker with a disposable desktop keyring
         run: |
           if ! command -v gnome-keyring-daemon >/dev/null; then

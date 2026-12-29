@@ -20,3 +20,5 @@ uuid = { version = "1", features = ["v4","serde"] }
 rustix = { version = "1", features = ["fs"] }
 regex = "1"
 unicode-casefold = "0.2.0"
+rpassword = "8"
+zeroize = "1"

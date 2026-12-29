@@ -4,15 +4,9 @@ use rmcp::{model::*, service::RequestContext, ErrorData, RoleServer, ServerHandl
 use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
-    process::Stdio,
     sync::Arc,
-    time::Duration,
 };
-use tokio::{
-    io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines},
-    process::{Child, ChildStdin, ChildStdout, Command},
-    sync::Mutex,
-};
+use tokio::{process::Command, sync::Mutex};
 
 #[derive(clap::Parser)]
 #[command(name = "amk mcp", about = "Serve the bound repository over MCP stdio")]
@@ -30,78 +24,9 @@ struct Server {
     repo: PathBuf,
     hosted: bool,
     definitions: Vec<Definition>,
-    worker: Mutex<Option<Worker>>,
     revisions: Mutex<Option<(Value, crate::backend::Session)>>,
 }
 
-// A single Basic Memory session stays warm across memory queries. If a call is
-// cancelled, its worker is dropped so a late response cannot reach another caller.
-struct Worker {
-    child: Child,
-    input: ChildStdin,
-    lines: Lines<BufReader<ChildStdout>>,
-}
-impl Worker {
-    fn start(runtime: &Path, repo: &Path) -> Result<Self> {
-        let interpreter = std::fs::read_to_string(runtime.join("backend-interpreter"))?;
-        let mut child = Command::new(interpreter.trim_end())
-            .arg(runtime.join("app.py"))
-            .arg("--repo")
-            .arg(repo)
-            .arg("memory-worker")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .kill_on_drop(true)
-            .spawn()?;
-        let input = child.stdin.take().context("missing worker stdin")?;
-        let lines = BufReader::new(child.stdout.take().context("missing worker stdout")?).lines();
-        Ok(Self {
-            child,
-            input,
-            lines,
-        })
-    }
-    async fn close(self) {
-        let Self {
-            mut child,
-            input,
-            lines,
-        } = self;
-        drop(input);
-        drop(lines);
-        // EOF lets the adapter close its Basic Memory session before exiting.
-        if tokio::time::timeout(Duration::from_secs(5), child.wait())
-            .await
-            .is_err()
-        {
-            let _ = child.kill().await;
-        }
-    }
-
-    async fn call(&mut self, action: &str, arguments: Value) -> Result<Value> {
-        let mut request = serde_json::to_vec(&json!({"action":action,"arguments":arguments}))?;
-        request.push(b'\n');
-        self.input.write_all(&request).await?;
-        let line = self
-            .lines
-            .next_line()
-            .await?
-            .context("memory worker exited")?;
-        Ok(serde_json::from_str(&line)?)
-    }
-}
-pub async fn workflow_candidate(repo: &Path, key: &str, op: &str) -> Result<Value> {
-    let exe = std::env::current_exe()?;
-    let mut worker = Worker::start(exe.parent().context("missing runtime directory")?, repo)?;
-    let result = worker
-        .call("workflow-candidate", json!({"key":key,"op":op}))
-        .await?;
-    worker.close().await;
-    result
-        .get("result")
-        .cloned()
-        .context("workflow scan failed")
-}
 impl Server {
     fn new(runtime: &Path, repo: PathBuf, hosted: bool) -> Result<Self> {
         let tools: Vec<Tool> = serde_json::from_str(include_str!("mcp-tools.json"))?;
@@ -120,7 +45,6 @@ impl Server {
             repo,
             hosted,
             definitions,
-            worker: Mutex::new(None),
             revisions: Mutex::new(None),
         })
     }
@@ -203,8 +127,12 @@ impl Server {
         let revision_action = match name {
             "amk_compare" => Some("compare"),
             "amk_brief" => Some("brief"),
+            "amk_timeline" => Some("timeline"),
+            "amk_regressions" => Some("regressions"),
+            "amk_review_recipe" => Some("recipe"),
             "amk_read_passage" | "amk_expand" => Some("expand"),
             "amk_resolve_conflict" => Some("resolve-conflict"),
+            "amk_patterns" => Some("patterns"),
             "amk_record" => Some("record"),
             _ => None,
         };
@@ -248,23 +176,7 @@ impl Server {
                 json!({"status":if out.status.success() && passed.len()==2{"pass"}else{"incomplete"},"passed":passed}),
             );
         }
-        let action = match name {
-            "amk_read_passage" => "expand",
-            "amk_review_recipe" => "recipe",
-            "amk_resolve_conflict" => "resolve-conflict",
-            other => other.strip_prefix("amk_").context("invalid tool name")?,
-        };
-        let mut slot = self.worker.lock().await;
-        let mut worker = match slot.take() {
-            Some(w) => w,
-            None => Worker::start(&self.runtime, &self.repo)?,
-        };
-        let response = worker.call(action, args).await?;
-        *slot = Some(worker);
-        response
-            .get("result")
-            .cloned()
-            .context("memory operation rejected")
+        Err(anyhow!("unknown memory operation"))
     }
 }
 impl ServerHandler for Server {
@@ -326,9 +238,6 @@ pub fn serve(runtime: &Path, repo: PathBuf, hosted: bool) -> Result<()> {
             if let Some((_, session)) = server.revisions.lock().await.take() {
                 session.close().await?;
             }
-            if let Some(worker) = server.worker.lock().await.take() {
-                worker.close().await;
-            }
             Ok(())
         })
 }
@@ -336,34 +245,6 @@ pub fn serve(runtime: &Path, repo: PathBuf, hosted: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn closing_worker_delivers_eof() -> Result<()> {
-        let temp = tempfile::tempdir()?;
-        let dir = temp.path();
-        std::fs::write(dir.join("backend-interpreter"), "/bin/sh")?;
-        std::fs::write(
-            dir.join("app.py"),
-            r#"read -r request || exit 1
-printf '%s\n' '{"result":{"status":"ok"}}'
-while read -r request; do :; done
-touch "$2/closed"
-"#,
-        )?;
-        tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()?
-            .block_on(async {
-                let mut worker = Worker::start(dir, dir)?;
-                assert_eq!(
-                    worker.call("brief", json!({})).await?["result"]["status"],
-                    "ok"
-                );
-                worker.close().await;
-                assert!(dir.join("closed").is_file());
-                anyhow::Ok(())
-            })
-    }
-
     #[test]
     fn catalog_and_gate_are_independent_of_the_memory_backend() -> Result<()> {
         let missing = Path::new("/nonexistent-amk-test-runtime");
@@ -394,7 +275,7 @@ touch "$2/closed"
                 standard.access(&json!("hosted-handoff")).await?,
                 json!({"status":"broker_unavailable"})
             );
-            assert!(standard.worker.lock().await.is_none());
+            assert!(standard.revisions.lock().await.is_none());
             anyhow::Ok(())
         })
     }

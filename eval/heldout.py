@@ -17,8 +17,7 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "amk_runtime"))
-from runtime import encode
+from backend_session import encode
 from native_brief import Memory
 
 

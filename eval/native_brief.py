@@ -4,7 +4,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from runtime import Memory as RuntimeMemory
+from backend_session import Memory as RuntimeMemory
 
 
 class Memory(RuntimeMemory):

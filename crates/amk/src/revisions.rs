@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 pub(crate) static KEY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9._-]{0,95}\z").unwrap());
-static BLOCK: LazyLock<Regex> =
+pub(crate) static BLOCK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^<!-- amk:revision -->\n```json\n([^\n]+)\n```$").unwrap());
 static SECRET: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)-----BEGIN .*PRIVATE KEY|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\b(?:gh[pousr]_|github_pat_|sk-)[\w-]{16,}|(?:password|api[_-]?key|token)\s*[:=]\s*\S+").unwrap()
@@ -138,6 +138,13 @@ impl Source {
         &self,
         session: &impl crate::backend::NoteReader,
     ) -> Result<(Vec<Value>, Value)> {
+        self.load_at_checksum(session, None).await
+    }
+    pub async fn load_at_checksum(
+        &self,
+        session: &impl crate::backend::NoteReader,
+        expected: Option<&Value>,
+    ) -> Result<(Vec<Value>, Value)> {
         let file = self.vault.join(&self.identifier);
         let mut rows = Vec::new();
         let mut checksum = Value::Null;
@@ -150,12 +157,15 @@ impl Source {
                         serde_json::Map::from_iter([("identifier".into(), json!(self.identifier))]),
                     )
                     .await?;
+                checksum = json!(note["checksum"].as_str().context("missing note checksum")?);
+                if expected.is_some_and(|v| v != &checksum) {
+                    return Ok((rows, checksum));
+                }
                 rows = records(
                     note["content"].as_str().context("missing note content")?,
                     &self.scope,
                     &self.key,
                 )?;
-                checksum = json!(note["checksum"].as_str().context("missing note checksum")?);
             }
         }
         Ok((rows, checksum))
@@ -171,6 +181,18 @@ pub async fn run(
     action: &str,
     request: &Value,
 ) -> Result<Value> {
+    if matches!(
+        action,
+        "recipe" | "propose" | "inspect" | "regressions" | "timeline"
+    ) {
+        return crate::maintenance::run(session, profile, repo, action, request).await;
+    }
+    if matches!(action, "patterns" | "draft-skill") {
+        return crate::patterns::run(session, profile, repo, request).await;
+    }
+    if matches!(action, "stage-global" | "publish-global" | "forget") {
+        return crate::publication::run(session, profile, repo, action, request).await;
+    }
     if action == "expand" {
         return crate::brief::expand(session, profile, repo, request).await;
     }

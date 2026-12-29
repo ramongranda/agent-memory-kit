@@ -18,7 +18,7 @@ jobs:
 
       - name: Validate skill catalog and profile lifecycle
         run: |
-          python3 scripts/skills.py validate
+          cargo run --locked -p amk-setup --bin amk-skills -- validate
           python3 tests/test_skills.py
           python3 tests/test_routes.py
           python3 tests/test_trials.py

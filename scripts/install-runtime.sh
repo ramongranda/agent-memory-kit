@@ -3,17 +3,14 @@ set -euo pipefail
 repo_dir="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 binary="$(command -v basic-memory)"
 python_bin="$(dirname -- "$(realpath "$binary")")/python"
-"$python_bin" -c 'from mcp import ClientSession'
 cargo build --manifest-path "$repo_dir/Cargo.toml" --locked --release
 runtime_dir="${AGENT_MEMORY_INSTALL_ROOT:-$HOME/.local/opt/agent-memory-kit}/runtime"
 mkdir -p "$runtime_dir" "$HOME/.local/bin"
 install -m 755 "$repo_dir/target/release/amk" "$runtime_dir/amk-resolve"
 install -m 755 "$repo_dir/target/release/amk-pilot" "$runtime_dir/"
-install -m 644 "$repo_dir"/amk_runtime/*.py "$runtime_dir/"
+install -m 755 "$repo_dir/target/release/amk-handoff" "$runtime_dir/"
 install -m 755 "$repo_dir/target/release/amk-credentials" "$runtime_dir/amk-credentials"
 install -m 755 "$repo_dir/target/release/amk-trace" "$runtime_dir/"
-install -m 644 "$repo_dir/eval/hosted-handoff.py" "$runtime_dir/"
-printf '%s\n' "$python_bin" > "$runtime_dir/backend-interpreter"
 install -m 755 "$repo_dir/target/release/amk" "$runtime_dir/amk"
 launcher="$HOME/.local/bin/amk"
 if [[ -e "$launcher" && ! "$launcher" -ef "$runtime_dir/amk" ]]; then
@@ -46,3 +43,11 @@ done
 printf '%s\n' "${client_path}$HOME/.local/bin:/usr/bin:/bin" > "$runtime_dir/handoff-path"
 # Retire the installer-owned Python executables superseded by native binaries.
 rm -f -- "$runtime_dir/trace-mcp.py" "$runtime_dir/field-pilot.py" "$runtime_dir/sections.py"
+
+# Remove obsolete kit-owned files from installations upgraded in place.
+for old in app.py integration.py patterns.py promotion.py recipes.py runtime.py hosted-handoff.py backend-interpreter; do
+    rm -f -- "$runtime_dir/$old"
+    if [[ "$old" == *.py && -d "$runtime_dir/__pycache__" && ! -L "$runtime_dir/__pycache__" ]]; then
+        rm -f -- "$runtime_dir/__pycache__/${old%.py}."*.pyc
+    fi
+done

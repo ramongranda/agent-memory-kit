@@ -39,8 +39,8 @@ El punto de partida es un instalador con integraciones. [Basic Memory](https://g
 
 | Evidencia de partida | Decisión de diseño |
 | --- | --- |
-| [install.sh](../install.sh) permite cambiar `AGENT_MEMORY_PROJECT`. La [plantilla](../templates/shared-memory-instructions.md) fija `global` y el [helper](../scripts/merge-instructions.py) copia el texto literal. | Renderizar el nombre validado y comprobar la coincidencia entre proyecto MCP, directorio y reglas. Probar también un nombre distinto de `global`. |
-| El instalador conserva un servidor Codex ya registrado por nombre. El [helper de Copilot](../scripts/merge-copilot-mcp.py) rechaza un registro diferente. | Unificar la política de conflicto. Comprobar ambos destinos antes de modificar reglas. Nunca cambiar silenciosamente un servidor ajeno. |
+| [install.sh](../install.sh) permite cambiar `AGENT_MEMORY_PROJECT`. La [plantilla](../templates/shared-memory-instructions.md) fija `global` y el [helper](../crates/amk-setup/src/main.rs) copia el texto literal. | Renderizar el nombre validado y comprobar la coincidencia entre proyecto MCP, directorio y reglas. Probar también un nombre distinto de `global`. |
+| El instalador conserva un servidor Codex ya registrado por nombre. El [helper de Copilot](../crates/amk-setup/src/main.rs) rechaza un registro diferente. | Unificar la política de conflicto. Comprobar ambos destinos antes de modificar reglas. Nunca cambiar silenciosamente un servidor ajeno. |
 | [installer-smoke.sh](../tests/installer-smoke.sh) usa dobles de los clientes. Comprueba instalación y combinaciones de configuración. | Añadir sesiones reales del servidor MCP en procesos separados. Publicar por separado las pruebas con clientes reales y las simulaciones. |
 | En esta instalación, Basic Memory 1.1.0 usa SQLite, FastEmbed, `bge-small-en-v1.5` y reranker desactivado. El instalador reutiliza versiones existentes. | Inspeccionar capacidades en ejecución. Evaluar ES↔EN desde el principio. Mantener el modelo actual hasta medir alternativas. |
 | El [código de bm_context 1.1.0](https://github.com/basicmachines-co/basic-memory/blob/v1.1.0/src/basic_memory/mcp/tools/context.py) usa `since="7d"` para resultados relacionados. | Una consulta de decisiones duraderas necesita una ventana explícita que incluya el historial pertinente. Una entrega reciente sí puede limitarse a siete días. Medir ambas y no aplicar ese límite a toda la búsqueda. |
@@ -184,7 +184,7 @@ La secuencia principal es **P0 → P1 → P2 → P3 → P4**. P5a y P5b pueden e
 
 ### P0 · Un proyecto correcto y una conexión observable
 
-**Archivos** — `install.sh`, `scripts/merge-instructions.py`, `scripts/merge-copilot-mcp.py`, `templates/shared-memory-instructions.md`, `tests/installer-smoke.sh`, nuevo `tools/lab/probe.py`.
+**Archivos** — `install.sh`, `crates/amk-setup/src/main.rs`, `templates/shared-memory-instructions.md`, `tests/installer-smoke.sh`, nuevo `tools/lab/probe.py`.
 
 1. Sustituir el nombre fijo por un marcador único. Validar el nombre y escaparlo como dato. Comprobar la ruta que devuelve `basic-memory project list --local --json` expandiendo `~` y resolviendo rutas reales antes de sembrar el vault. Si hay una discrepancia, fallar sin escribir una nota en la ruta equivocada.
 2. Inspeccionar el registro efectivo de cada cliente por una interfaz estructurada cuando esté disponible. Si los parámetros difieren, presentar una diferencia saneada y preservar ajustes y reglas. Probar un servidor preexistente, dos instalaciones consecutivas, una ruta con espacios y un nombre de proyecto alternativo.

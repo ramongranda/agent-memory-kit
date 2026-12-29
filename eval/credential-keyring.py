@@ -126,9 +126,10 @@ if __name__ == "__main__":
             )
             (base / "amk-credentials").chmod(0o700)
             (base / "handoff-path").write_text(os.defpath)
-            (base / "hosted-handoff.py").write_text(
-                "import json,os,sys\nassert sys.argv[1:]==['--credential-stdin']\nassert json.load(sys.stdin)==['currentopenai','currentcopilot']\nassert all('currentopenai' not in v and 'currentcopilot' not in v for v in os.environ.values())\nprint('verified private pipe')\n"
+            (base / "amk-handoff").write_text(
+                "#!/usr/bin/python3\nimport json,os,sys\nassert sys.argv[1:]==['--credential-stdin']\nassert json.load(sys.stdin)==['currentopenai','currentcopilot']\nassert all('currentopenai' not in v and 'currentcopilot' not in v for v in os.environ.values())\nprint('verified private pipe')\n"
             )
+            (base / "amk-handoff").chmod(0o700)
             run = base / "run"
             run.mkdir(mode=0o700)
             env = dict(
