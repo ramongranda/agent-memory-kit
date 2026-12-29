@@ -13,6 +13,8 @@ struct Request {
     valid_at: Instant,
     known_at: Instant,
     revisions: Vec<Revision>,
+    #[serde(default)]
+    include_next_start: bool,
 }
 
 #[derive(Deserialize)]
@@ -75,13 +77,22 @@ fn resolve(request: Request) -> Result<Value, &'static str> {
         .filter(|r| !removed.contains(r.id.as_str()))
         .collect();
     applicable.sort_by_key(|r| &r.id);
-    Ok(match applicable.as_slice() {
+    let mut result = match applicable.as_slice() {
         [] => json!({"status":"empty"}),
         [r] => json!({"status":"ok","text":r.text,"source":r.source,"revision":r.id}),
         branches => {
             json!({"status":"conflict","revisions":branches.iter().map(|r| &r.id).collect::<Vec<_>>()})
         }
-    })
+    };
+    if request.include_next_start {
+        let next = history
+            .values()
+            .map(|r| r.valid_from)
+            .filter(|start| *start > request.valid_at)
+            .min();
+        result["next_start"] = json!(next);
+    }
+    Ok(result)
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {

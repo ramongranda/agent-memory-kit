@@ -37,4 +37,14 @@ for revisions, valid, known, state, expected in cases:
     assert (response["status"], response.get("revision")) == (state, expected), response
     if state == "conflict":
         assert response["revisions"] == ["r2", "r3"]
-print(f"{len(cases)} temporal regression cases passed")
+# Only known starts in the requested scope can bound a new correction.
+scheduled = revision("scheduled", 4, 12, "planned", ["r1"])
+unseen = revision("unseen", 9, 10, "not yet known", ["r1"])
+outside = revision("elsewhere", 3, 8, "foreign", scope="other")
+request = dict(scope="atlas", key="header", revisions=[first, scheduled, unseen, outside],
+               valid_at=instant(5), known_at=instant(7), include_next_start=True)
+answer = json.loads(subprocess.check_output([ROOT / "target/debug/amk", "resolve"],
+                                            input=json.dumps(request), text=True))
+assert answer == dict(status="ok", text=first["text"], source=first["source"],
+                      revision="r1", next_start=instant(12)), answer
+print(f"{len(cases)} temporal regression cases and scoped schedule boundary passed")

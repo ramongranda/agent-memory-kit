@@ -214,3 +214,64 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     print(
         "PASS isolated scoped recording, recall, retries, corrections, stale expansion and deletion"
     )
+
+    # Two future branches share today's parent. Their start has nanosecond precision.
+    today = dict(original, key="schedule", files=[], op=str(uuid.uuid4()))
+    initial = cli("record", today)
+    boundary = "2099-01-02T00:00:00.000000001Z"
+    future = dict(
+        today,
+        text="Future A",
+        effective=boundary,
+        op=str(uuid.uuid4()),
+        base=initial["checksum"],
+    )
+    scheduled = cli("record", future)
+    schedule_note = vault / "Projects" / scope / "schedule.md"
+    content = schedule_note.read_text()
+    branch = content[content.rindex("## " + future["op"]) :]
+    other_id = str(uuid.uuid4())
+    run(
+        [
+            backend,
+            "tool",
+            "edit",
+            str(schedule_note.relative_to(vault)),
+            "--project",
+            "atlas-lab",
+            "--command",
+            "append",
+            "--expected-checksum",
+            scheduled["checksum"],
+            "--content",
+            branch.replace(future["op"], other_id).replace("Future A", "Future B"),
+        ]
+    )
+    expected_ids = sorted([future["op"], other_id])
+    existing = cli("brief", {"task": "schedule", "valid_at": boundary})
+    assert existing["conflict_details"]["schedule"]["revisions"] == expected_ids
+    before = schedule_note.read_bytes()
+    snapshot = cli("review", {"key": "schedule"})
+    attempted = dict(future, base=snapshot["checksum"], op=str(uuid.uuid4()))
+    denied = cli("record", attempted)
+    assert denied == {
+        "status": "conflict",
+        "revisions": expected_ids,
+        "checksum": snapshot["checksum"],
+    }
+    assert schedule_note.read_bytes() == before
+    corrected = cli(
+        "record",
+        dict(
+            today, text="Correct today", base=snapshot["checksum"], op=str(uuid.uuid4())
+        ),
+    )
+    assert corrected["status"] == "updated"
+    last_instant = cli(
+        "brief", {"task": "schedule", "valid_at": "2099-01-02T00:00:00Z"}
+    )
+    item = next(i for i in last_instant["items"] if i.get("key") == "schedule")
+    assert item["revision"] == corrected["revision"]
+    at_boundary = cli("brief", {"task": "schedule", "valid_at": boundary})
+    assert at_boundary["conflict_details"]["schedule"]["revisions"] == expected_ids
+    print("PASS effective-date guard and preserved scheduled alternatives")

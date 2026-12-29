@@ -155,7 +155,7 @@ class Memory:
             raise ValueError("unrecognized note format")
         return records, note["checksum"]
 
-    def resolve(self, records, key, valid_at, known_at):
+    def resolve(self, records, key, valid_at, known_at, *, include_next_start=False):
         req = dict(
             scope=self.scope,
             key=key,
@@ -163,6 +163,8 @@ class Memory:
             known_at=known_at,
             revisions=records,
         )
+        if include_next_start:
+            req["include_next_start"] = True
         proc = subprocess.run(
             [self.p["resolver"], "resolve"],
             input=encode(req),
@@ -416,17 +418,51 @@ class Memory:
                         "checksum": checksum,
                     }
                 stamp = now()
+                valid_from = effective or stamp
+                parents = reviewed or []
+                valid_to = (
+                    datetime.fromisoformat(stamp)
+                    + timedelta(days=self.p.get("handoff_days", 14))
+                    if kind == "handoff"
+                    else None
+                )
+                end = valid_to.isoformat() if valid_to else None
                 if records:
-                    current = self.resolve(records, key, stamp, stamp)
+                    current = self.resolve(
+                        records,
+                        key,
+                        stamp,
+                        stamp,
+                        include_next_start=not reviewed and not effective,
+                    )
                     competing = current.get("revisions", [])
                     if reviewed and not set(reviewed).issubset(competing):
                         return {"status": "stale", "checksum": checksum}
-                    if competing and not reviewed:
-                        return {
-                            "status": "conflict",
-                            "revisions": competing,
-                            "checksum": checksum,
-                        }
+                    if not reviewed:
+                        target = current
+                        if effective and not competing:
+                            target = self.resolve(
+                                records, key, valid_from, stamp, include_next_start=True
+                            )
+                            competing = target.get("revisions", [])
+                        if competing:
+                            return {
+                                "status": "conflict",
+                                "revisions": competing,
+                                "checksum": checksum,
+                            }
+                        if target["status"] == "ok":
+                            parents = [target["revision"]]
+                        # Stop at the next scheduled start so this correction cannot
+                        # become an extra branch alongside an already planned change.
+                        if "next_start" not in target:
+                            raise ValueError("update the configured temporal resolver")
+                        boundary = target["next_start"]
+                        if boundary and (
+                            valid_to is None
+                            or datetime.fromisoformat(boundary) < valid_to
+                        ):
+                            end = boundary
                 rev = dict(
                     payload,
                     id=op,
@@ -435,14 +471,9 @@ class Memory:
                     recorded_at=stamp,
                     anchors=self.fingerprints(files),
                     effective_input=effective,
-                    valid_from=effective or stamp,
-                    valid_to=(
-                        datetime.now(timezone.utc)
-                        + timedelta(days=self.p.get("handoff_days", 14))
-                    ).isoformat()
-                    if kind == "handoff"
-                    else None,
-                    supersedes=reviewed or [r["id"] for r in records],
+                    valid_from=valid_from,
+                    valid_to=end,
+                    supersedes=parents,
                 )
                 if reviewed:
                     rev["resolution"] = True
