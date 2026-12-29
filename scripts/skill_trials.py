@@ -37,7 +37,8 @@ PROBES = [
 PATH = re.compile(r"(?:^|/)((?:amk|skyvektor)-[a-z-]+)/SKILL[.]md\b")
 
 
-def observe(client, events):
+def observe(client, events, expected_model=None, routing=None):
+    models = set()
     loaded = set()
     pending = {}
     answer = ""
@@ -56,6 +57,8 @@ def observe(client, events):
                             loaded.add(name)
         elif client == "copilot":
             data = event.get("data", {})
+            if kind == "model.call_start":
+                models.add(data.get("model"))
             if kind == "tool.execution_start" and data.get("toolName") == "skill":
                 pending[data["toolCallId"]] = data["arguments"]["skill"]
             if (
@@ -76,10 +79,14 @@ def observe(client, events):
                 and part["state"]["status"] == "completed"
             ):
                 loaded.add(part["state"]["input"]["name"])
+    if expected_model and models != {expected_model}:
+        raise ValueError("missing or inconsistent Copilot model")
+    if routing is not None and client == "copilot":
+        routing.append(sorted(models) if models and None not in models else [])
     return loaded, answer
 
 
-def invoke(client, prompt, pack, model, select):
+def invoke(client, prompt, pack, model, select, expected_model=None, routing=None):
     with tempfile.TemporaryDirectory() as work:
         env = os.environ.copy()
         if client == "codex":
@@ -139,7 +146,7 @@ def invoke(client, prompt, pack, model, select):
             sync(pack, [home / ".config/opencode/skills"], "install")
             cmd = ["opencode", "run", "--pure", "--format", "json", "-m", model, prompt]
         if model and client in {"codex", "copilot"}:
-            cmd[-1:-1] = ["--model", model]
+            cmd[2:2] = ["--model", model]
         result = subprocess.run(
             cmd,
             cwd=work,
@@ -153,6 +160,8 @@ def invoke(client, prompt, pack, model, select):
         return observe(
             client,
             (json.loads(line) for line in result.stdout.splitlines() if line.strip()),
+            expected_model or (model if client == "copilot" else None),
+            routing,
         )
 
 
@@ -249,6 +258,8 @@ def outcomes(report):
 def compare(before, after):
     """Compare paired outcomes. Any loss vetoes aggregate gains."""
 
+    if before.get("routing") != after.get("routing"):
+        raise ValueError("different per-case model routing")
     if any(before[k] != after[k] for k in ("client", "model", "suite")):
         raise ValueError("different client, model or evaluation suite")
     left, right = outcomes(before), outcomes(after)
@@ -275,29 +286,45 @@ def main():
     parser.add_argument(
         "--live", choices=["codex", "copilot", "opencode"], required=True
     )
-    parser.add_argument("--model")
+    models = parser.add_mutually_exclusive_group()
+    models.add_argument("--model")
+    models.add_argument(
+        "--expect-model",
+        help="Require this observed Copilot model on every call without forcing provider routing",
+    )
     parser.add_argument(
         "--baseline", type=Path, help="Compare with an earlier complete trial JSON"
     )
     parser.add_argument("--skyvektor", type=Path, required=True)
     args = parser.parse_args()
+    if args.expect_model and args.live != "copilot":
+        parser.error("--expect-model requires Copilot")
     if args.live == "opencode" and not args.model:
         parser.error("Choose an OpenCode model available without credentials")
     pack, cases = load_cases(ROOT, "amk")
     extra, more = load_cases(args.skyvektor.resolve(), "skyvektor")
     pack.update(extra)
     sync(pack, [destinations()[args.live]], "check")
+    routing = []
     report = run(
         args.live,
         pack,
         cases + more,
-        lambda p, s: invoke(args.live, p, pack, args.model, s),
+        lambda p, s: invoke(
+            args.live, p, pack, args.model, s, args.expect_model, routing
+        ),
     )
     report.update(
-        model=args.model or "client-default",
+        model=args.model or args.expect_model or "client-default",
         suite=suite_digest(cases + more),
         skills={name: data[1] for name, data in pack.items()},
     )
+    if args.live == "copilot":
+        report["routing"] = hashlib.sha256(json.dumps(routing).encode()).hexdigest()
+        if report["status"] == "complete" and (
+            len(routing) != 1 + len(PROBES) or not all(routing)
+        ):
+            report["status"] = "incomplete"
     if args.baseline:
         try:
             report["comparison"] = compare(

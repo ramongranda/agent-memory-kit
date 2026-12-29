@@ -107,7 +107,7 @@ python3 scripts/skill_trials.py --skyvektor ../skyvektor --live codex > target/b
 python3 scripts/skill_trials.py --skyvektor ../skyvektor --live codex --baseline target/before.json > target/after.json
 ```
 
-`comparison` reports changed skills, paired totals, gains and regressions. Any lost case takes precedence over gains. Missing responses, incomplete runs and mismatched suites, clients, model labels or catalogs cannot establish an improvement. Pin `--model` for reproducibility. The default label cannot detect a provider changing its default. Repeat trials to estimate variability. A single comparison measures routing, observed skill activation and required answer markers. Test actual operations separately and obtain human approval before adoption.
+`comparison` reports changed skills, paired totals, gains and regressions. Any lost case takes precedence over gains. Missing responses, incomplete runs and mismatched suites, clients, model labels or catalogs cannot establish an improvement. Pin `--model` for reproducibility. Copilot trials also compare a digest of the models observed per request. A missing model event makes a run incomplete. When explicit selection is unavailable, use `--expect-model NAME` with Copilot to reject calls routed to another model. Other clients can change their default model without detection. Repeat trials to estimate variability. A single comparison measures routing, observed skill activation and required answer markers. Test actual operations separately and obtain human approval before adoption.
 
 ## Weekly review of both packs
 

@@ -3,12 +3,33 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from skill_trials import compare, observe, run
+from skill_trials import compare, invoke, observe, run
 
 
 class Trial(unittest.TestCase):
+    def test_copilot_model_and_prompt_arguments(self):
+        event = {"type": "model.call_start", "data": {"model": "chosen"}}
+        with patch("skill_trials.subprocess.run") as runner:
+            runner.return_value.stdout = json.dumps(event)
+            invoke("copilot", "synthetic", {}, "chosen", True)
+            args = runner.call_args.args[0]
+            self.assertEqual(args[args.index("--model") + 1], "chosen")
+            self.assertEqual(args[-2:], ["-p", "synthetic"])
+            invoke("copilot", "synthetic", {}, None, True, "chosen")
+            self.assertNotIn("--model", runner.call_args.args[0])
+        routing = []
+        observe("copilot", [event, event], routing=routing)
+        self.assertEqual(routing, [["chosen"]])
+        for events in [
+            [],
+            [event, {"type": "model.call_start", "data": {"model": "other"}}],
+        ]:
+            with self.assertRaises(ValueError):
+                observe("copilot", events, "chosen")
+
     def test_paired_trial_veto(self):
         before = {
             "client": "codex",
@@ -37,6 +58,7 @@ class Trial(unittest.TestCase):
         self.assertEqual(compare(before, after)["verdict"], "regression")
         for change in [
             {"client": "other"},
+            {"routing": "changed"},
             {"suite": "v2"},
             {"status": "incomplete"},
             {"probes": []},
