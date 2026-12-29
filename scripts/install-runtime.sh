@@ -45,4 +45,4 @@ for program in codex copilot node basic-memory git; do
 done
 printf '%s\n' "${client_path}$HOME/.local/bin:/usr/bin:/bin" > "$runtime_dir/handoff-path"
 # Retire the installer-owned Python executables superseded by native binaries.
-rm -f -- "$runtime_dir/trace-mcp.py" "$runtime_dir/field-pilot.py"
+rm -f -- "$runtime_dir/trace-mcp.py" "$runtime_dir/field-pilot.py" "$runtime_dir/sections.py"

@@ -36,10 +36,6 @@ async def dispatch(mem, command, args):
         return await recipes.propose(mem, **args)
     if command == "recipe":
         return await recipes.review(mem, **args)
-    if command == "expand" and "ref" in args:
-        return await mem.expand_note(args["ref"], args["checksum"])
-    if command == "brief":
-        return await mem.brief(**args)
     if command == "forget":
         return await mem.forget(
             args["key"], args["checksum"], args.get("apply") is True
@@ -106,23 +102,6 @@ async def dispatch(mem, command, args):
             return dict(
                 status="ok", key=key, checksum=checksum, known_at=known_at, **result
             )
-        if not rows:
-            return dict(status="empty")
-        if checksum != args.get("checksum"):
-            return dict(status="stale", checksum=checksum)
-        if command == "expand":
-            resolved = mem.resolve(
-                rows, key, args.get("valid_at") or now(), args.get("known_at") or now()
-            )
-            if resolved.get("revision") != args["revision"]:
-                return dict(status="stale")
-            row = next(r for r in rows if r["id"] == resolved["revision"])
-            if (
-                row.get("anchors")
-                and mem.fingerprints(row["anchors"]) != row["anchors"]
-            ):
-                return {"status": "stale"}
-            return dict(status="ok", revision=row, checksum=checksum)
     raise ValueError("unknown command")
 
 
@@ -134,8 +113,6 @@ async def memory_worker(mem):
                 request = json.loads(line)
                 action = request["action"]
                 arguments = request["arguments"]
-                if action == "brief" and arguments.get("files") is None:
-                    arguments["files"] = []
                 if action == "patterns":
                     result = await patterns.discover(mem)
                 elif action == "workflow-candidate":
@@ -158,7 +135,7 @@ def main():
         args = args[2:]
     elif args and args[0].startswith("--repo="):
         args = args[1:]
-    native = ("bind", "credentials", "doctor", "pilot", "client-profile", "mcp", "record", "resolve-conflict", "review", "compare")
+    native = ("bind", "credentials", "doctor", "pilot", "client-profile", "mcp", "record", "resolve-conflict", "review", "compare", "brief", "expand")
     if args and args[0] in native:
         launcher = shutil.which("amk")
         if not launcher:
@@ -188,8 +165,6 @@ def main():
     for action in (
         "inventory",
         "inspect",
-        "brief",
-        "expand",
         "timeline",
         "forget",
         "propose",

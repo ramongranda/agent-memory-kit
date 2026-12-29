@@ -18,7 +18,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "amk_runtime"))
-from runtime import Memory, encode
+from runtime import encode
+from native_brief import Memory
 
 
 def stamp(day):
@@ -167,7 +168,7 @@ async def replay(args, backend, root):
                     scoped = await baseline_packet(call, mem.root)
                 for valid, known, expected in queries:
                     if args.profile:
-                        phases = dict(search=0.0, read=0.0, resolver=0.0)
+                        phases = dict(search=0.0, read=0.0)
 
                         async def measured_call(name, **kwargs):
                             start = time.monotonic()
@@ -180,15 +181,7 @@ async def replay(args, backend, root):
                                 if phase:
                                     phases[phase] += (time.monotonic() - start) * 1000
 
-                        def measured_resolve(*params):
-                            start = time.monotonic()
-                            try:
-                                return Memory.resolve(mem, *params)
-                            finally:
-                                phases["resolver"] += (time.monotonic() - start) * 1000
-
                         mem.active_session = measured_call
-                        mem.resolve = measured_resolve
                     t = time.monotonic()
                     result = await mem.brief(
                         "export-header", valid_at=stamp(valid), known_at=stamp(known)

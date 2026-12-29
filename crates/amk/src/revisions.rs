@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 use std::{path::Path, sync::LazyLock};
 use uuid::Uuid;
 
-static KEY: LazyLock<Regex> =
+pub(crate) static KEY: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9._-]{0,95}\z").unwrap());
 static BLOCK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^<!-- amk:revision -->\n```json\n([^\n]+)\n```$").unwrap());
@@ -134,7 +134,10 @@ impl Source {
             marker,
         })
     }
-    pub async fn load(&self, session: &Session) -> Result<(Vec<Value>, Value)> {
+    pub async fn load(
+        &self,
+        session: &impl crate::backend::NoteReader,
+    ) -> Result<(Vec<Value>, Value)> {
         let file = self.vault.join(&self.identifier);
         let mut rows = Vec::new();
         let mut checksum = Value::Null;
@@ -168,6 +171,12 @@ pub async fn run(
     action: &str,
     request: &Value,
 ) -> Result<Value> {
+    if action == "expand" {
+        return crate::brief::expand(session, profile, repo, request).await;
+    }
+    if action == "brief" {
+        return crate::brief::retrieve(session, profile, repo, request).await;
+    }
     let source = Source::new(profile, request)?;
     if matches!(action, "record" | "resolve-conflict") {
         return crate::record::write(session, profile, repo, &source, action, request).await;

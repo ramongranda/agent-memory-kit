@@ -31,11 +31,13 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
         Some((action, rest))
             if matches!(
                 action.as_str(),
-                "record" | "resolve-conflict" | "review" | "compare"
+                "record" | "resolve-conflict" | "review" | "compare" | "brief" | "expand"
             ) =>
         {
             let name = match action.as_str() {
                 "record" => "amk record",
+                "brief" => "amk brief",
+                "expand" => "amk expand",
                 "resolve-conflict" => "amk resolve-conflict",
                 "review" => "amk review",
                 _ => "amk compare",

@@ -125,6 +125,23 @@ async fn check(profile: &Value) -> Result<Value> {
     Ok(report)
 }
 
+pub(crate) trait NoteReader: Sync {
+    fn call(
+        &self,
+        name: &'static str,
+        args: serde_json::Map<String, Value>,
+    ) -> impl std::future::Future<Output = Result<Value>> + Send;
+}
+impl NoteReader for Session {
+    async fn call(
+        &self,
+        name: &'static str,
+        args: serde_json::Map<String, Value>,
+    ) -> Result<Value> {
+        Session::call(self, name, args).await
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

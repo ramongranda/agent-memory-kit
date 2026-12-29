@@ -14,15 +14,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "amk_runtime"))
-from runtime import Memory
+from native_brief import Memory
 
 # The marker verifies that the target implements the requested operation.
 TASKS = [
     (
         "renderer",
         "Locate the Markdown section parser",
-        "amk_runtime/sections.py",
-        "def sections(",
+        "crates/amk/src/passages.rs",
+        "fn sections(",
     ),
     (
         "recipes",

@@ -35,7 +35,7 @@ struct Input {
 fn decision() -> String {
     "decision".into()
 }
-fn fingerprints(repo: &Path, files: &[String]) -> Result<Value> {
+pub(crate) fn fingerprints(repo: &Path, files: &[String]) -> Result<Value> {
     let mut result = json!({});
     for name in files {
         let mut path = repo.to_path_buf();
@@ -84,7 +84,7 @@ async fn writer(source: &Source) -> Result<File> {
         }
     }
 }
-fn resolve(rows: &[Value], src: &Source, at: &str, stamp: &str) -> Result<Value> {
+pub(crate) fn resolve(rows: &[Value], src: &Source, at: &str, stamp: &str) -> Result<Value> {
     let query = serde_json::from_value(
         json!({"scope":src.scope,"key":src.key,"valid_at":at,"known_at":stamp,"include_next_start":true,"revisions":rows}),
     )?;

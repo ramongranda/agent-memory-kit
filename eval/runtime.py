@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     assert cli("record", original)["status"] == "unchanged"
 
     def brief_both(query):
-        packet = cli("brief", query)
+        packet = json.loads(run([native, "brief"], query))
         mcp_packet = json.loads(
             run([python, ROOT / "eval/mcp_client.py", "brief"], query)
         )

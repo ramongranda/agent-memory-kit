@@ -202,6 +202,8 @@ impl Server {
     async fn execute(&self, name: &str, args: Value) -> Result<Value> {
         let revision_action = match name {
             "amk_compare" => Some("compare"),
+            "amk_brief" => Some("brief"),
+            "amk_read_passage" | "amk_expand" => Some("expand"),
             "amk_resolve_conflict" => Some("resolve-conflict"),
             "amk_record" => Some("record"),
             _ => None,

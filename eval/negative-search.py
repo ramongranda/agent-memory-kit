@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "amk_runtime"))
-from runtime import Memory
+from native_brief import Memory
 
 
 async def check(base):
@@ -53,6 +53,26 @@ async def check(base):
     note.unlink()
     calls.clear()
     assert (await historical())["empty_reason"] == "scope_empty" and calls == ["bm_search"]
+
+    note.write_text("# Notes\n\nStraße selected.")
+    path = note.relative_to(base).as_posix()
+    attempts = []
+
+    async def fallback(tool, **args):
+        if tool == "bm_search":
+            attempts.append(args["mode"])
+            if args["mode"] == "hybrid":
+                raise RuntimeError("offline semantic index")
+            return {"results": [{"file_path": path}]}
+        assert tool == "bm_read" and args["identifier"] == path
+        return {"content": note.read_text(), "checksum": "fixture"}
+
+    mem.active_session = fallback
+    packet = await mem.brief("STRASSE")
+    assert attempts == ["hybrid", "text"] and packet["degraded"] == ["semantic"]
+    assert packet["items"][0]["line"] == 3 and packet["items"][0]["text"] == "Straße selected."
+    note.write_text("password=fixture")
+    assert (await mem.brief("STRASSE"))["items"] == []
 
 
 with tempfile.TemporaryDirectory() as tmp:

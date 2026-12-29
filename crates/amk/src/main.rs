@@ -2,9 +2,12 @@
 mod backend;
 mod binding;
 mod brief;
+#[cfg(debug_assertions)]
+mod brief_eval;
 mod client_profile;
 mod launcher;
 mod mcp;
+mod passages;
 mod record;
 mod revisions;
 use chrono::{DateTime, Utc};
@@ -180,6 +183,11 @@ fn resolve(request: &Request, range: bool) -> Result<Value, &'static str> {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    #[cfg(debug_assertions)]
+    if args == ["eval-brief"] {
+        crate::brief_eval::run()?;
+        return Ok(());
+    }
     if args == ["brief-packet"] {
         let input: brief::Candidates = serde_json::from_reader(std::io::stdin().lock())?;
         println!("{}", input.packet());
