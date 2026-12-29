@@ -1,0 +1,2419 @@
+{
+  "query_profile_ms": [
+    {
+      "search": 526.171,
+      "read": 195.999,
+      "resolver": 1.697,
+      "other": 5.659,
+      "total": 729.526,
+      "answerable": true
+    },
+    {
+      "search": 48.595,
+      "read": 168.698,
+      "resolver": 1.532,
+      "other": 0.586,
+      "total": 219.41,
+      "answerable": true
+    },
+    {
+      "search": 8171.236,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.263,
+      "total": 8176.5,
+      "answerable": false
+    },
+    {
+      "search": 21.584,
+      "read": 81.476,
+      "resolver": 1.595,
+      "other": 0.579,
+      "total": 105.234,
+      "answerable": true
+    },
+    {
+      "search": 21.52,
+      "read": 81.376,
+      "resolver": 1.604,
+      "other": 0.568,
+      "total": 105.068,
+      "answerable": true
+    },
+    {
+      "search": 21.982,
+      "read": 87.873,
+      "resolver": 1.605,
+      "other": 0.564,
+      "total": 112.024,
+      "answerable": true
+    },
+    {
+      "search": 88.881,
+      "read": 83.523,
+      "resolver": 1.479,
+      "other": 0.559,
+      "total": 174.442,
+      "answerable": true
+    },
+    {
+      "search": 21.228,
+      "read": 80.565,
+      "resolver": 1.417,
+      "other": 5.45,
+      "total": 108.66,
+      "answerable": true
+    },
+    {
+      "search": 4044.588,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.22,
+      "total": 4044.808,
+      "answerable": false
+    },
+    {
+      "search": 23.426,
+      "read": 88.017,
+      "resolver": 1.595,
+      "other": 5.511,
+      "total": 118.548,
+      "answerable": true
+    },
+    {
+      "search": 21.733,
+      "read": 77.988,
+      "resolver": 1.503,
+      "other": 5.38,
+      "total": 106.605,
+      "answerable": true
+    },
+    {
+      "search": 22.047,
+      "read": 81.275,
+      "resolver": 1.571,
+      "other": 5.44,
+      "total": 110.334,
+      "answerable": true
+    },
+    {
+      "search": 21.517,
+      "read": 80.994,
+      "resolver": 1.525,
+      "other": 5.447,
+      "total": 109.482,
+      "answerable": true
+    },
+    {
+      "search": 21.304,
+      "read": 80.16,
+      "resolver": 1.435,
+      "other": 0.59,
+      "total": 103.489,
+      "answerable": true
+    },
+    {
+      "search": 4153.507,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.108,
+      "total": 4158.615,
+      "answerable": false
+    },
+    {
+      "search": 24.1,
+      "read": 157.738,
+      "resolver": 1.861,
+      "other": 0.665,
+      "total": 184.364,
+      "answerable": true
+    },
+    {
+      "search": 21.562,
+      "read": 78.958,
+      "resolver": 1.568,
+      "other": 0.597,
+      "total": 102.684,
+      "answerable": true
+    },
+    {
+      "search": 21.158,
+      "read": 77.895,
+      "resolver": 1.774,
+      "other": 0.633,
+      "total": 101.46,
+      "answerable": true
+    },
+    {
+      "search": 21.646,
+      "read": 79.073,
+      "resolver": 1.572,
+      "other": 0.604,
+      "total": 102.896,
+      "answerable": true
+    },
+    {
+      "search": 21.102,
+      "read": 80.481,
+      "resolver": 1.558,
+      "other": 5.412,
+      "total": 108.552,
+      "answerable": true
+    },
+    {
+      "search": 4076.116,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.237,
+      "total": 4076.353,
+      "answerable": false
+    },
+    {
+      "search": 22.954,
+      "read": 79.628,
+      "resolver": 1.641,
+      "other": 5.316,
+      "total": 109.539,
+      "answerable": true
+    },
+    {
+      "search": 22.188,
+      "read": 79.604,
+      "resolver": 1.592,
+      "other": 5.536,
+      "total": 108.92,
+      "answerable": true
+    },
+    {
+      "search": 22.433,
+      "read": 79.407,
+      "resolver": 1.591,
+      "other": 5.618,
+      "total": 109.048,
+      "answerable": true
+    },
+    {
+      "search": 20.78,
+      "read": 78.956,
+      "resolver": 1.471,
+      "other": 5.503,
+      "total": 106.71,
+      "answerable": true
+    },
+    {
+      "search": 21.007,
+      "read": 81.245,
+      "resolver": 1.464,
+      "other": 0.551,
+      "total": 104.267,
+      "answerable": true
+    },
+    {
+      "search": 4128.016,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 4.956,
+      "total": 4132.972,
+      "answerable": false
+    },
+    {
+      "search": 22.615,
+      "read": 82.062,
+      "resolver": 1.454,
+      "other": 0.638,
+      "total": 106.77,
+      "answerable": true
+    },
+    {
+      "search": 21.922,
+      "read": 82.965,
+      "resolver": 1.647,
+      "other": 0.623,
+      "total": 107.157,
+      "answerable": true
+    },
+    {
+      "search": 22.871,
+      "read": 81.692,
+      "resolver": 1.649,
+      "other": 0.644,
+      "total": 106.856,
+      "answerable": true
+    },
+    {
+      "search": 21.971,
+      "read": 80.625,
+      "resolver": 1.678,
+      "other": 0.608,
+      "total": 104.884,
+      "answerable": true
+    },
+    {
+      "search": 22.535,
+      "read": 80.586,
+      "resolver": 1.57,
+      "other": 5.606,
+      "total": 110.298,
+      "answerable": true
+    },
+    {
+      "search": 4150.55,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.24,
+      "total": 4150.79,
+      "answerable": false
+    },
+    {
+      "search": 23.26,
+      "read": 84.006,
+      "resolver": 1.652,
+      "other": 5.41,
+      "total": 114.327,
+      "answerable": true
+    },
+    {
+      "search": 22.15,
+      "read": 81.056,
+      "resolver": 1.781,
+      "other": 5.38,
+      "total": 110.367,
+      "answerable": true
+    },
+    {
+      "search": 21.833,
+      "read": 81.743,
+      "resolver": 1.565,
+      "other": 5.423,
+      "total": 110.564,
+      "answerable": true
+    },
+    {
+      "search": 21.331,
+      "read": 80.573,
+      "resolver": 1.53,
+      "other": 5.439,
+      "total": 108.873,
+      "answerable": true
+    },
+    {
+      "search": 20.904,
+      "read": 79.407,
+      "resolver": 1.554,
+      "other": 0.605,
+      "total": 102.47,
+      "answerable": true
+    },
+    {
+      "search": 4155.996,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.047,
+      "total": 4161.042,
+      "answerable": false
+    },
+    {
+      "search": 22.806,
+      "read": 78.92,
+      "resolver": 1.575,
+      "other": 0.617,
+      "total": 103.918,
+      "answerable": true
+    },
+    {
+      "search": 21.256,
+      "read": 79.201,
+      "resolver": 1.65,
+      "other": 0.597,
+      "total": 102.704,
+      "answerable": true
+    },
+    {
+      "search": 21.317,
+      "read": 80.284,
+      "resolver": 1.62,
+      "other": 0.639,
+      "total": 103.86,
+      "answerable": true
+    },
+    {
+      "search": 21.096,
+      "read": 80.178,
+      "resolver": 1.652,
+      "other": 0.593,
+      "total": 103.519,
+      "answerable": true
+    },
+    {
+      "search": 21.603,
+      "read": 80.55,
+      "resolver": 1.553,
+      "other": 5.355,
+      "total": 109.061,
+      "answerable": true
+    },
+    {
+      "search": 4192.892,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.227,
+      "total": 4193.119,
+      "answerable": false
+    },
+    {
+      "search": 22.624,
+      "read": 80.994,
+      "resolver": 1.586,
+      "other": 5.547,
+      "total": 110.751,
+      "answerable": true
+    },
+    {
+      "search": 21.576,
+      "read": 80.052,
+      "resolver": 1.507,
+      "other": 5.589,
+      "total": 108.724,
+      "answerable": true
+    },
+    {
+      "search": 22.238,
+      "read": 78.894,
+      "resolver": 1.646,
+      "other": 5.358,
+      "total": 108.136,
+      "answerable": true
+    },
+    {
+      "search": 21.97,
+      "read": 78.186,
+      "resolver": 1.535,
+      "other": 5.373,
+      "total": 107.063,
+      "answerable": true
+    },
+    {
+      "search": 21.403,
+      "read": 80.827,
+      "resolver": 1.521,
+      "other": 0.585,
+      "total": 104.334,
+      "answerable": true
+    },
+    {
+      "search": 4340.607,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.126,
+      "total": 4345.733,
+      "answerable": false
+    },
+    {
+      "search": 22.687,
+      "read": 82.082,
+      "resolver": 1.599,
+      "other": 0.627,
+      "total": 106.995,
+      "answerable": true
+    },
+    {
+      "search": 21.223,
+      "read": 81.977,
+      "resolver": 1.681,
+      "other": 0.58,
+      "total": 105.462,
+      "answerable": true
+    },
+    {
+      "search": 22.415,
+      "read": 82.065,
+      "resolver": 1.543,
+      "other": 0.649,
+      "total": 106.672,
+      "answerable": true
+    },
+    {
+      "search": 21.179,
+      "read": 80.507,
+      "resolver": 1.531,
+      "other": 0.537,
+      "total": 103.755,
+      "answerable": true
+    },
+    {
+      "search": 21.737,
+      "read": 80.106,
+      "resolver": 1.597,
+      "other": 5.489,
+      "total": 108.929,
+      "answerable": true
+    },
+    {
+      "search": 4066.012,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.22,
+      "total": 4066.232,
+      "answerable": false
+    },
+    {
+      "search": 22.998,
+      "read": 82.044,
+      "resolver": 1.575,
+      "other": 5.273,
+      "total": 111.89,
+      "answerable": true
+    },
+    {
+      "search": 21.368,
+      "read": 80.922,
+      "resolver": 1.572,
+      "other": 5.545,
+      "total": 109.408,
+      "answerable": true
+    },
+    {
+      "search": 23.204,
+      "read": 82.686,
+      "resolver": 1.654,
+      "other": 5.253,
+      "total": 112.797,
+      "answerable": true
+    },
+    {
+      "search": 22.904,
+      "read": 79.938,
+      "resolver": 1.538,
+      "other": 5.38,
+      "total": 109.759,
+      "answerable": true
+    },
+    {
+      "search": 22.169,
+      "read": 81.648,
+      "resolver": 1.721,
+      "other": 0.676,
+      "total": 106.214,
+      "answerable": true
+    },
+    {
+      "search": 4239.537,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.071,
+      "total": 4244.608,
+      "answerable": false
+    },
+    {
+      "search": 22.929,
+      "read": 83.477,
+      "resolver": 1.607,
+      "other": 0.61,
+      "total": 108.623,
+      "answerable": true
+    },
+    {
+      "search": 21.276,
+      "read": 83.996,
+      "resolver": 1.621,
+      "other": 0.638,
+      "total": 107.531,
+      "answerable": true
+    },
+    {
+      "search": 22.269,
+      "read": 83.801,
+      "resolver": 1.596,
+      "other": 0.647,
+      "total": 108.313,
+      "answerable": true
+    },
+    {
+      "search": 22.445,
+      "read": 85.025,
+      "resolver": 1.627,
+      "other": 0.577,
+      "total": 109.674,
+      "answerable": true
+    },
+    {
+      "search": 23.453,
+      "read": 82.487,
+      "resolver": 1.765,
+      "other": 5.712,
+      "total": 113.417,
+      "answerable": true
+    },
+    {
+      "search": 4111.001,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.23,
+      "total": 4111.231,
+      "answerable": false
+    },
+    {
+      "search": 21.677,
+      "read": 79.61,
+      "resolver": 1.56,
+      "other": 5.45,
+      "total": 108.297,
+      "answerable": true
+    },
+    {
+      "search": 21.049,
+      "read": 82.239,
+      "resolver": 1.527,
+      "other": 5.42,
+      "total": 110.235,
+      "answerable": true
+    },
+    {
+      "search": 20.988,
+      "read": 80.568,
+      "resolver": 1.53,
+      "other": 5.459,
+      "total": 108.546,
+      "answerable": true
+    },
+    {
+      "search": 21.063,
+      "read": 80.87,
+      "resolver": 1.53,
+      "other": 5.45,
+      "total": 108.913,
+      "answerable": true
+    },
+    {
+      "search": 21.311,
+      "read": 81.596,
+      "resolver": 1.553,
+      "other": 0.542,
+      "total": 105.002,
+      "answerable": true
+    },
+    {
+      "search": 4423.803,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.057,
+      "total": 4428.861,
+      "answerable": false
+    },
+    {
+      "search": 23.535,
+      "read": 81.337,
+      "resolver": 1.664,
+      "other": 0.555,
+      "total": 107.091,
+      "answerable": true
+    },
+    {
+      "search": 22.749,
+      "read": 82.975,
+      "resolver": 1.572,
+      "other": 0.553,
+      "total": 107.848,
+      "answerable": true
+    },
+    {
+      "search": 22.496,
+      "read": 81.199,
+      "resolver": 1.597,
+      "other": 0.553,
+      "total": 105.845,
+      "answerable": true
+    },
+    {
+      "search": 22.846,
+      "read": 80.176,
+      "resolver": 1.612,
+      "other": 0.542,
+      "total": 105.176,
+      "answerable": true
+    },
+    {
+      "search": 23.117,
+      "read": 79.511,
+      "resolver": 1.785,
+      "other": 5.258,
+      "total": 109.671,
+      "answerable": true
+    },
+    {
+      "search": 4100.556,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.237,
+      "total": 4100.793,
+      "answerable": false
+    },
+    {
+      "search": 22.89,
+      "read": 81.006,
+      "resolver": 1.602,
+      "other": 5.676,
+      "total": 111.174,
+      "answerable": true
+    },
+    {
+      "search": 21.235,
+      "read": 80.688,
+      "resolver": 1.615,
+      "other": 5.555,
+      "total": 109.092,
+      "answerable": true
+    },
+    {
+      "search": 21.721,
+      "read": 80.843,
+      "resolver": 1.588,
+      "other": 5.297,
+      "total": 109.448,
+      "answerable": true
+    },
+    {
+      "search": 21.227,
+      "read": 82.832,
+      "resolver": 1.564,
+      "other": 5.345,
+      "total": 110.968,
+      "answerable": true
+    },
+    {
+      "search": 21.456,
+      "read": 80.387,
+      "resolver": 1.557,
+      "other": 0.617,
+      "total": 104.017,
+      "answerable": true
+    },
+    {
+      "search": 4105.636,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 4.987,
+      "total": 4110.623,
+      "answerable": false
+    },
+    {
+      "search": 22.866,
+      "read": 82.582,
+      "resolver": 1.497,
+      "other": 0.641,
+      "total": 107.586,
+      "answerable": true
+    },
+    {
+      "search": 21.965,
+      "read": 78.548,
+      "resolver": 1.683,
+      "other": 0.641,
+      "total": 102.837,
+      "answerable": true
+    },
+    {
+      "search": 22.552,
+      "read": 80.972,
+      "resolver": 1.646,
+      "other": 0.659,
+      "total": 105.829,
+      "answerable": true
+    },
+    {
+      "search": 22.247,
+      "read": 77.804,
+      "resolver": 1.535,
+      "other": 0.585,
+      "total": 102.172,
+      "answerable": true
+    },
+    {
+      "search": 22.684,
+      "read": 79.83,
+      "resolver": 1.464,
+      "other": 5.33,
+      "total": 109.308,
+      "answerable": true
+    },
+    {
+      "search": 4100.958,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.214,
+      "total": 4101.172,
+      "answerable": false
+    },
+    {
+      "search": 23.331,
+      "read": 82.054,
+      "resolver": 1.504,
+      "other": 5.432,
+      "total": 112.321,
+      "answerable": true
+    },
+    {
+      "search": 22.453,
+      "read": 82.713,
+      "resolver": 1.764,
+      "other": 5.506,
+      "total": 112.437,
+      "answerable": true
+    },
+    {
+      "search": 22.172,
+      "read": 84.803,
+      "resolver": 1.536,
+      "other": 5.332,
+      "total": 113.843,
+      "answerable": true
+    },
+    {
+      "search": 23.151,
+      "read": 89.278,
+      "resolver": 1.489,
+      "other": 5.52,
+      "total": 119.439,
+      "answerable": true
+    },
+    {
+      "search": 22.534,
+      "read": 83.825,
+      "resolver": 1.592,
+      "other": 0.582,
+      "total": 108.534,
+      "answerable": true
+    },
+    {
+      "search": 4272.789,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.058,
+      "total": 4277.847,
+      "answerable": false
+    },
+    {
+      "search": 22.13,
+      "read": 79.804,
+      "resolver": 1.507,
+      "other": 0.571,
+      "total": 104.011,
+      "answerable": true
+    },
+    {
+      "search": 21.217,
+      "read": 83.648,
+      "resolver": 1.477,
+      "other": 0.56,
+      "total": 106.903,
+      "answerable": true
+    },
+    {
+      "search": 23.098,
+      "read": 84.041,
+      "resolver": 1.5,
+      "other": 0.563,
+      "total": 109.201,
+      "answerable": true
+    },
+    {
+      "search": 22.399,
+      "read": 83.977,
+      "resolver": 1.588,
+      "other": 0.579,
+      "total": 108.543,
+      "answerable": true
+    },
+    {
+      "search": 21.967,
+      "read": 83.336,
+      "resolver": 1.633,
+      "other": 5.595,
+      "total": 112.531,
+      "answerable": true
+    },
+    {
+      "search": 4130.154,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.247,
+      "total": 4130.401,
+      "answerable": false
+    },
+    {
+      "search": 22.221,
+      "read": 82.238,
+      "resolver": 1.653,
+      "other": 5.551,
+      "total": 111.664,
+      "answerable": true
+    },
+    {
+      "search": 22.43,
+      "read": 85.21,
+      "resolver": 2.683,
+      "other": 5.592,
+      "total": 115.915,
+      "answerable": true
+    },
+    {
+      "search": 21.655,
+      "read": 80.936,
+      "resolver": 1.632,
+      "other": 5.412,
+      "total": 109.635,
+      "answerable": true
+    },
+    {
+      "search": 21.805,
+      "read": 80.352,
+      "resolver": 1.539,
+      "other": 5.341,
+      "total": 109.037,
+      "answerable": true
+    },
+    {
+      "search": 21.316,
+      "read": 80.331,
+      "resolver": 1.565,
+      "other": 0.626,
+      "total": 103.838,
+      "answerable": true
+    },
+    {
+      "search": 4268.781,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.015,
+      "total": 4273.797,
+      "answerable": false
+    },
+    {
+      "search": 22.489,
+      "read": 83.28,
+      "resolver": 1.537,
+      "other": 0.657,
+      "total": 107.962,
+      "answerable": true
+    },
+    {
+      "search": 21.438,
+      "read": 82.114,
+      "resolver": 1.614,
+      "other": 0.594,
+      "total": 105.76,
+      "answerable": true
+    },
+    {
+      "search": 21.259,
+      "read": 81.58,
+      "resolver": 1.581,
+      "other": 0.585,
+      "total": 105.004,
+      "answerable": true
+    },
+    {
+      "search": 21.758,
+      "read": 80.36,
+      "resolver": 1.578,
+      "other": 0.54,
+      "total": 104.236,
+      "answerable": true
+    },
+    {
+      "search": 20.986,
+      "read": 80.413,
+      "resolver": 1.515,
+      "other": 5.473,
+      "total": 108.387,
+      "answerable": true
+    },
+    {
+      "search": 4241.973,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.27,
+      "total": 4242.243,
+      "answerable": false
+    },
+    {
+      "search": 22.027,
+      "read": 78.34,
+      "resolver": 1.516,
+      "other": 5.445,
+      "total": 107.328,
+      "answerable": true
+    },
+    {
+      "search": 21.309,
+      "read": 83.65,
+      "resolver": 1.557,
+      "other": 5.614,
+      "total": 112.13,
+      "answerable": true
+    },
+    {
+      "search": 20.83,
+      "read": 79.848,
+      "resolver": 1.626,
+      "other": 5.522,
+      "total": 107.826,
+      "answerable": true
+    },
+    {
+      "search": 20.916,
+      "read": 79.53,
+      "resolver": 1.508,
+      "other": 5.557,
+      "total": 107.511,
+      "answerable": true
+    },
+    {
+      "search": 20.821,
+      "read": 78.332,
+      "resolver": 1.691,
+      "other": 0.617,
+      "total": 101.462,
+      "answerable": true
+    },
+    {
+      "search": 4302.209,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.102,
+      "total": 4307.312,
+      "answerable": false
+    },
+    {
+      "search": 22.247,
+      "read": 83.977,
+      "resolver": 1.53,
+      "other": 0.672,
+      "total": 108.426,
+      "answerable": true
+    },
+    {
+      "search": 27.907,
+      "read": 153.592,
+      "resolver": 1.643,
+      "other": 0.646,
+      "total": 183.788,
+      "answerable": true
+    },
+    {
+      "search": 21.764,
+      "read": 82.501,
+      "resolver": 1.605,
+      "other": 0.643,
+      "total": 106.513,
+      "answerable": true
+    },
+    {
+      "search": 21.22,
+      "read": 81.427,
+      "resolver": 1.569,
+      "other": 0.627,
+      "total": 104.842,
+      "answerable": true
+    },
+    {
+      "search": 21.147,
+      "read": 83.887,
+      "resolver": 1.46,
+      "other": 5.511,
+      "total": 112.006,
+      "answerable": true
+    },
+    {
+      "search": 4343.572,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.208,
+      "total": 4343.78,
+      "answerable": false
+    },
+    {
+      "search": 23.14,
+      "read": 82.312,
+      "resolver": 1.547,
+      "other": 5.451,
+      "total": 112.45,
+      "answerable": true
+    },
+    {
+      "search": 21.871,
+      "read": 82.157,
+      "resolver": 1.557,
+      "other": 5.413,
+      "total": 110.997,
+      "answerable": true
+    },
+    {
+      "search": 21.093,
+      "read": 82.986,
+      "resolver": 1.579,
+      "other": 5.449,
+      "total": 111.107,
+      "answerable": true
+    },
+    {
+      "search": 21.866,
+      "read": 84.585,
+      "resolver": 1.518,
+      "other": 5.364,
+      "total": 113.333,
+      "answerable": true
+    },
+    {
+      "search": 22.801,
+      "read": 83.262,
+      "resolver": 1.512,
+      "other": 0.591,
+      "total": 108.166,
+      "answerable": true
+    },
+    {
+      "search": 4394.869,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.089,
+      "total": 4399.958,
+      "answerable": false
+    },
+    {
+      "search": 21.672,
+      "read": 80.764,
+      "resolver": 1.501,
+      "other": 0.6,
+      "total": 104.537,
+      "answerable": true
+    },
+    {
+      "search": 21.196,
+      "read": 81.572,
+      "resolver": 1.617,
+      "other": 0.652,
+      "total": 105.036,
+      "answerable": true
+    },
+    {
+      "search": 21.631,
+      "read": 80.53,
+      "resolver": 1.516,
+      "other": 0.628,
+      "total": 104.305,
+      "answerable": true
+    },
+    {
+      "search": 21.148,
+      "read": 79.078,
+      "resolver": 1.481,
+      "other": 0.6,
+      "total": 102.306,
+      "answerable": true
+    },
+    {
+      "search": 21.185,
+      "read": 80.682,
+      "resolver": 1.597,
+      "other": 5.946,
+      "total": 109.411,
+      "answerable": true
+    },
+    {
+      "search": 4364.156,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.244,
+      "total": 4364.4,
+      "answerable": false
+    },
+    {
+      "search": 22.751,
+      "read": 81.288,
+      "resolver": 1.559,
+      "other": 5.269,
+      "total": 110.866,
+      "answerable": true
+    },
+    {
+      "search": 21.078,
+      "read": 81.331,
+      "resolver": 1.588,
+      "other": 5.525,
+      "total": 109.522,
+      "answerable": true
+    },
+    {
+      "search": 20.972,
+      "read": 79.978,
+      "resolver": 1.623,
+      "other": 5.479,
+      "total": 108.051,
+      "answerable": true
+    },
+    {
+      "search": 20.755,
+      "read": 80.564,
+      "resolver": 1.509,
+      "other": 5.619,
+      "total": 108.446,
+      "answerable": true
+    },
+    {
+      "search": 21.179,
+      "read": 83.005,
+      "resolver": 1.487,
+      "other": 0.551,
+      "total": 106.221,
+      "answerable": true
+    },
+    {
+      "search": 4369.788,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.095,
+      "total": 4374.883,
+      "answerable": false
+    },
+    {
+      "search": 23.112,
+      "read": 77.569,
+      "resolver": 1.568,
+      "other": 0.638,
+      "total": 102.888,
+      "answerable": true
+    },
+    {
+      "search": 21.853,
+      "read": 76.857,
+      "resolver": 1.571,
+      "other": 0.637,
+      "total": 100.917,
+      "answerable": true
+    },
+    {
+      "search": 22.056,
+      "read": 79.152,
+      "resolver": 1.479,
+      "other": 0.571,
+      "total": 103.258,
+      "answerable": true
+    },
+    {
+      "search": 22.206,
+      "read": 80.797,
+      "resolver": 1.535,
+      "other": 0.604,
+      "total": 105.142,
+      "answerable": true
+    },
+    {
+      "search": 22.383,
+      "read": 78.385,
+      "resolver": 1.486,
+      "other": 5.617,
+      "total": 107.871,
+      "answerable": true
+    },
+    {
+      "search": 4313.81,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.296,
+      "total": 4314.106,
+      "answerable": false
+    },
+    {
+      "search": 23.375,
+      "read": 83.429,
+      "resolver": 1.468,
+      "other": 5.364,
+      "total": 113.636,
+      "answerable": true
+    },
+    {
+      "search": 21.502,
+      "read": 81.423,
+      "resolver": 2.592,
+      "other": 5.485,
+      "total": 111.002,
+      "answerable": true
+    },
+    {
+      "search": 21.396,
+      "read": 81.143,
+      "resolver": 1.559,
+      "other": 5.371,
+      "total": 109.47,
+      "answerable": true
+    },
+    {
+      "search": 20.969,
+      "read": 81.026,
+      "resolver": 1.506,
+      "other": 5.176,
+      "total": 108.677,
+      "answerable": true
+    },
+    {
+      "search": 21.539,
+      "read": 83.243,
+      "resolver": 1.573,
+      "other": 0.582,
+      "total": 106.937,
+      "answerable": true
+    },
+    {
+      "search": 4415.136,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 4.96,
+      "total": 4420.096,
+      "answerable": false
+    },
+    {
+      "search": 23.613,
+      "read": 82.217,
+      "resolver": 1.56,
+      "other": 0.654,
+      "total": 108.045,
+      "answerable": true
+    },
+    {
+      "search": 21.871,
+      "read": 81.516,
+      "resolver": 1.625,
+      "other": 0.626,
+      "total": 105.638,
+      "answerable": true
+    },
+    {
+      "search": 23.107,
+      "read": 81.951,
+      "resolver": 1.636,
+      "other": 0.565,
+      "total": 107.259,
+      "answerable": true
+    },
+    {
+      "search": 23.063,
+      "read": 79.395,
+      "resolver": 1.515,
+      "other": 0.616,
+      "total": 104.589,
+      "answerable": true
+    },
+    {
+      "search": 22.058,
+      "read": 80.253,
+      "resolver": 1.51,
+      "other": 5.387,
+      "total": 109.207,
+      "answerable": true
+    },
+    {
+      "search": 4263.171,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.242,
+      "total": 4263.413,
+      "answerable": false
+    },
+    {
+      "search": 22.133,
+      "read": 83.289,
+      "resolver": 1.637,
+      "other": 5.445,
+      "total": 112.504,
+      "answerable": true
+    },
+    {
+      "search": 22.296,
+      "read": 82.417,
+      "resolver": 1.631,
+      "other": 5.358,
+      "total": 111.702,
+      "answerable": true
+    },
+    {
+      "search": 21.876,
+      "read": 80.42,
+      "resolver": 1.638,
+      "other": 5.363,
+      "total": 109.298,
+      "answerable": true
+    },
+    {
+      "search": 22.684,
+      "read": 81.754,
+      "resolver": 1.532,
+      "other": 5.362,
+      "total": 111.332,
+      "answerable": true
+    },
+    {
+      "search": 21.273,
+      "read": 81.255,
+      "resolver": 1.56,
+      "other": 0.613,
+      "total": 104.701,
+      "answerable": true
+    },
+    {
+      "search": 4196.095,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.022,
+      "total": 4201.118,
+      "answerable": false
+    },
+    {
+      "search": 22.085,
+      "read": 79.806,
+      "resolver": 1.613,
+      "other": 0.656,
+      "total": 104.159,
+      "answerable": true
+    },
+    {
+      "search": 20.937,
+      "read": 79.687,
+      "resolver": 1.788,
+      "other": 0.717,
+      "total": 103.129,
+      "answerable": true
+    },
+    {
+      "search": 21.675,
+      "read": 78.976,
+      "resolver": 1.529,
+      "other": 0.643,
+      "total": 102.824,
+      "answerable": true
+    },
+    {
+      "search": 22.407,
+      "read": 87.051,
+      "resolver": 1.572,
+      "other": 0.582,
+      "total": 111.612,
+      "answerable": true
+    },
+    {
+      "search": 21.888,
+      "read": 84.44,
+      "resolver": 1.608,
+      "other": 5.603,
+      "total": 113.539,
+      "answerable": true
+    },
+    {
+      "search": 3993.034,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.237,
+      "total": 3993.271,
+      "answerable": false
+    },
+    {
+      "search": 22.782,
+      "read": 81.405,
+      "resolver": 1.614,
+      "other": 5.392,
+      "total": 111.193,
+      "answerable": true
+    },
+    {
+      "search": 21.688,
+      "read": 78.894,
+      "resolver": 1.582,
+      "other": 5.349,
+      "total": 107.513,
+      "answerable": true
+    },
+    {
+      "search": 21.3,
+      "read": 82.425,
+      "resolver": 1.541,
+      "other": 5.346,
+      "total": 110.612,
+      "answerable": true
+    },
+    {
+      "search": 22.191,
+      "read": 82.159,
+      "resolver": 1.452,
+      "other": 5.413,
+      "total": 111.215,
+      "answerable": true
+    },
+    {
+      "search": 21.171,
+      "read": 83.049,
+      "resolver": 1.522,
+      "other": 0.621,
+      "total": 106.364,
+      "answerable": true
+    },
+    {
+      "search": 4171.705,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 4.999,
+      "total": 4176.705,
+      "answerable": false
+    },
+    {
+      "search": 23.207,
+      "read": 79.358,
+      "resolver": 1.676,
+      "other": 0.644,
+      "total": 104.886,
+      "answerable": true
+    },
+    {
+      "search": 22.341,
+      "read": 77.755,
+      "resolver": 1.603,
+      "other": 0.661,
+      "total": 102.361,
+      "answerable": true
+    },
+    {
+      "search": 22.456,
+      "read": 79.304,
+      "resolver": 1.611,
+      "other": 0.643,
+      "total": 104.014,
+      "answerable": true
+    },
+    {
+      "search": 22.535,
+      "read": 83.179,
+      "resolver": 1.478,
+      "other": 0.579,
+      "total": 107.77,
+      "answerable": true
+    },
+    {
+      "search": 22.955,
+      "read": 81.051,
+      "resolver": 1.568,
+      "other": 5.385,
+      "total": 110.959,
+      "answerable": true
+    },
+    {
+      "search": 4122.067,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.224,
+      "total": 4122.291,
+      "answerable": false
+    },
+    {
+      "search": 22.484,
+      "read": 82.601,
+      "resolver": 1.573,
+      "other": 5.55,
+      "total": 112.207,
+      "answerable": true
+    },
+    {
+      "search": 21.58,
+      "read": 82.518,
+      "resolver": 1.627,
+      "other": 5.543,
+      "total": 111.268,
+      "answerable": true
+    },
+    {
+      "search": 21.795,
+      "read": 81.231,
+      "resolver": 1.758,
+      "other": 5.498,
+      "total": 110.282,
+      "answerable": true
+    },
+    {
+      "search": 22.185,
+      "read": 83.755,
+      "resolver": 1.56,
+      "other": 5.516,
+      "total": 113.016,
+      "answerable": true
+    },
+    {
+      "search": 21.135,
+      "read": 81.321,
+      "resolver": 1.502,
+      "other": 0.629,
+      "total": 104.588,
+      "answerable": true
+    },
+    {
+      "search": 4243.398,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 4.986,
+      "total": 4248.385,
+      "answerable": false
+    },
+    {
+      "search": 22.284,
+      "read": 80.638,
+      "resolver": 1.631,
+      "other": 0.614,
+      "total": 105.167,
+      "answerable": true
+    },
+    {
+      "search": 21.658,
+      "read": 81.346,
+      "resolver": 1.551,
+      "other": 0.642,
+      "total": 105.197,
+      "answerable": true
+    },
+    {
+      "search": 21.376,
+      "read": 82.502,
+      "resolver": 1.487,
+      "other": 0.644,
+      "total": 106.009,
+      "answerable": true
+    },
+    {
+      "search": 21.632,
+      "read": 82.921,
+      "resolver": 1.646,
+      "other": 0.584,
+      "total": 106.783,
+      "answerable": true
+    },
+    {
+      "search": 21.705,
+      "read": 84.28,
+      "resolver": 1.953,
+      "other": 5.351,
+      "total": 113.288,
+      "answerable": true
+    },
+    {
+      "search": 4183.134,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.22,
+      "total": 4183.354,
+      "answerable": false
+    },
+    {
+      "search": 23.356,
+      "read": 81.219,
+      "resolver": 1.646,
+      "other": 5.37,
+      "total": 111.591,
+      "answerable": true
+    },
+    {
+      "search": 20.677,
+      "read": 80.166,
+      "resolver": 1.519,
+      "other": 5.357,
+      "total": 107.718,
+      "answerable": true
+    },
+    {
+      "search": 21.177,
+      "read": 79.814,
+      "resolver": 1.514,
+      "other": 5.713,
+      "total": 108.218,
+      "answerable": true
+    },
+    {
+      "search": 22.096,
+      "read": 79.845,
+      "resolver": 1.526,
+      "other": 5.615,
+      "total": 109.082,
+      "answerable": true
+    },
+    {
+      "search": 22.192,
+      "read": 79.052,
+      "resolver": 1.555,
+      "other": 0.568,
+      "total": 103.367,
+      "answerable": true
+    },
+    {
+      "search": 4182.287,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.09,
+      "total": 4187.377,
+      "answerable": false
+    },
+    {
+      "search": 22.704,
+      "read": 79.671,
+      "resolver": 1.778,
+      "other": 0.644,
+      "total": 104.797,
+      "answerable": true
+    },
+    {
+      "search": 22.122,
+      "read": 78.539,
+      "resolver": 1.604,
+      "other": 0.668,
+      "total": 102.933,
+      "answerable": true
+    },
+    {
+      "search": 22.199,
+      "read": 77.583,
+      "resolver": 1.57,
+      "other": 0.641,
+      "total": 101.994,
+      "answerable": true
+    },
+    {
+      "search": 22.354,
+      "read": 77.675,
+      "resolver": 1.494,
+      "other": 0.598,
+      "total": 102.12,
+      "answerable": true
+    },
+    {
+      "search": 22.224,
+      "read": 79.899,
+      "resolver": 1.471,
+      "other": 5.65,
+      "total": 109.244,
+      "answerable": true
+    },
+    {
+      "search": 4175.878,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.216,
+      "total": 4176.094,
+      "answerable": false
+    },
+    {
+      "search": 22.132,
+      "read": 82.46,
+      "resolver": 1.545,
+      "other": 5.518,
+      "total": 111.655,
+      "answerable": true
+    },
+    {
+      "search": 21.297,
+      "read": 82.619,
+      "resolver": 1.598,
+      "other": 5.484,
+      "total": 110.998,
+      "answerable": true
+    },
+    {
+      "search": 22.24,
+      "read": 81.49,
+      "resolver": 1.468,
+      "other": 5.412,
+      "total": 110.609,
+      "answerable": true
+    },
+    {
+      "search": 22.23,
+      "read": 80.934,
+      "resolver": 1.54,
+      "other": 5.514,
+      "total": 110.218,
+      "answerable": true
+    },
+    {
+      "search": 22.023,
+      "read": 78.859,
+      "resolver": 1.622,
+      "other": 0.593,
+      "total": 103.097,
+      "answerable": true
+    },
+    {
+      "search": 4311.976,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.365,
+      "total": 4317.341,
+      "answerable": false
+    },
+    {
+      "search": 23.062,
+      "read": 82.617,
+      "resolver": 1.556,
+      "other": 0.633,
+      "total": 107.868,
+      "answerable": true
+    },
+    {
+      "search": 22.256,
+      "read": 83.258,
+      "resolver": 1.747,
+      "other": 0.674,
+      "total": 107.935,
+      "answerable": true
+    },
+    {
+      "search": 21.95,
+      "read": 82.733,
+      "resolver": 1.61,
+      "other": 0.569,
+      "total": 106.862,
+      "answerable": true
+    },
+    {
+      "search": 21.866,
+      "read": 82.558,
+      "resolver": 1.506,
+      "other": 0.514,
+      "total": 106.445,
+      "answerable": true
+    },
+    {
+      "search": 21.886,
+      "read": 84.662,
+      "resolver": 1.476,
+      "other": 5.363,
+      "total": 113.388,
+      "answerable": true
+    },
+    {
+      "search": 4081.773,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.226,
+      "total": 4081.999,
+      "answerable": false
+    },
+    {
+      "search": 22.663,
+      "read": 82.004,
+      "resolver": 1.561,
+      "other": 5.348,
+      "total": 111.576,
+      "answerable": true
+    },
+    {
+      "search": 21.184,
+      "read": 80.124,
+      "resolver": 1.554,
+      "other": 5.569,
+      "total": 108.431,
+      "answerable": true
+    },
+    {
+      "search": 22.435,
+      "read": 77.757,
+      "resolver": 1.794,
+      "other": 5.411,
+      "total": 107.396,
+      "answerable": true
+    },
+    {
+      "search": 22.266,
+      "read": 79.694,
+      "resolver": 1.474,
+      "other": 5.525,
+      "total": 108.959,
+      "answerable": true
+    },
+    {
+      "search": 21.444,
+      "read": 80.884,
+      "resolver": 2.68,
+      "other": 0.591,
+      "total": 105.6,
+      "answerable": true
+    },
+    {
+      "search": 4160.248,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.112,
+      "total": 4165.359,
+      "answerable": false
+    },
+    {
+      "search": 24.531,
+      "read": 158.866,
+      "resolver": 1.814,
+      "other": 0.676,
+      "total": 185.888,
+      "answerable": true
+    },
+    {
+      "search": 21.918,
+      "read": 80.023,
+      "resolver": 1.644,
+      "other": 0.597,
+      "total": 104.183,
+      "answerable": true
+    },
+    {
+      "search": 21.38,
+      "read": 81.187,
+      "resolver": 1.548,
+      "other": 0.607,
+      "total": 104.722,
+      "answerable": true
+    },
+    {
+      "search": 21.523,
+      "read": 79.582,
+      "resolver": 1.523,
+      "other": 0.581,
+      "total": 103.209,
+      "answerable": true
+    },
+    {
+      "search": 20.932,
+      "read": 80.179,
+      "resolver": 1.558,
+      "other": 5.384,
+      "total": 108.053,
+      "answerable": true
+    },
+    {
+      "search": 4221.597,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.211,
+      "total": 4221.808,
+      "answerable": false
+    },
+    {
+      "search": 22.361,
+      "read": 82.71,
+      "resolver": 1.509,
+      "other": 5.637,
+      "total": 112.218,
+      "answerable": true
+    },
+    {
+      "search": 21.643,
+      "read": 81.39,
+      "resolver": 1.674,
+      "other": 5.405,
+      "total": 110.111,
+      "answerable": true
+    },
+    {
+      "search": 21.485,
+      "read": 80.315,
+      "resolver": 1.729,
+      "other": 5.4,
+      "total": 108.928,
+      "answerable": true
+    },
+    {
+      "search": 22.257,
+      "read": 80.002,
+      "resolver": 1.536,
+      "other": 5.497,
+      "total": 109.292,
+      "answerable": true
+    },
+    {
+      "search": 21.032,
+      "read": 79.525,
+      "resolver": 1.611,
+      "other": 0.628,
+      "total": 102.797,
+      "answerable": true
+    },
+    {
+      "search": 4305.523,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.206,
+      "total": 4310.728,
+      "answerable": false
+    },
+    {
+      "search": 21.881,
+      "read": 78.105,
+      "resolver": 1.583,
+      "other": 0.614,
+      "total": 102.184,
+      "answerable": true
+    },
+    {
+      "search": 21.748,
+      "read": 79.901,
+      "resolver": 1.608,
+      "other": 0.662,
+      "total": 103.919,
+      "answerable": true
+    },
+    {
+      "search": 21.126,
+      "read": 80.714,
+      "resolver": 1.602,
+      "other": 0.659,
+      "total": 104.1,
+      "answerable": true
+    },
+    {
+      "search": 21.564,
+      "read": 82.334,
+      "resolver": 1.546,
+      "other": 0.541,
+      "total": 105.986,
+      "answerable": true
+    },
+    {
+      "search": 21.242,
+      "read": 81.561,
+      "resolver": 1.501,
+      "other": 5.492,
+      "total": 109.796,
+      "answerable": true
+    },
+    {
+      "search": 4298.957,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.229,
+      "total": 4299.186,
+      "answerable": false
+    },
+    {
+      "search": 22.078,
+      "read": 82.755,
+      "resolver": 1.556,
+      "other": 5.197,
+      "total": 111.586,
+      "answerable": true
+    },
+    {
+      "search": 21.811,
+      "read": 84.613,
+      "resolver": 1.488,
+      "other": 5.707,
+      "total": 113.62,
+      "answerable": true
+    },
+    {
+      "search": 22.07,
+      "read": 83.471,
+      "resolver": 1.658,
+      "other": 5.48,
+      "total": 112.678,
+      "answerable": true
+    },
+    {
+      "search": 23.819,
+      "read": 83.098,
+      "resolver": 1.491,
+      "other": 5.168,
+      "total": 113.576,
+      "answerable": true
+    },
+    {
+      "search": 20.791,
+      "read": 80.709,
+      "resolver": 1.592,
+      "other": 0.603,
+      "total": 103.695,
+      "answerable": true
+    },
+    {
+      "search": 4393.035,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.142,
+      "total": 4398.177,
+      "answerable": false
+    },
+    {
+      "search": 22.004,
+      "read": 81.747,
+      "resolver": 1.497,
+      "other": 0.594,
+      "total": 105.842,
+      "answerable": true
+    },
+    {
+      "search": 20.888,
+      "read": 78.658,
+      "resolver": 1.581,
+      "other": 0.633,
+      "total": 101.76,
+      "answerable": true
+    },
+    {
+      "search": 21.237,
+      "read": 81.427,
+      "resolver": 1.48,
+      "other": 0.623,
+      "total": 104.767,
+      "answerable": true
+    },
+    {
+      "search": 21.087,
+      "read": 81.712,
+      "resolver": 1.534,
+      "other": 0.58,
+      "total": 104.913,
+      "answerable": true
+    },
+    {
+      "search": 21.299,
+      "read": 81.543,
+      "resolver": 1.59,
+      "other": 5.36,
+      "total": 109.792,
+      "answerable": true
+    },
+    {
+      "search": 4189.537,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.238,
+      "total": 4189.775,
+      "answerable": false
+    },
+    {
+      "search": 22.107,
+      "read": 80.637,
+      "resolver": 1.516,
+      "other": 5.495,
+      "total": 109.756,
+      "answerable": true
+    },
+    {
+      "search": 20.636,
+      "read": 80.571,
+      "resolver": 1.63,
+      "other": 5.687,
+      "total": 108.524,
+      "answerable": true
+    },
+    {
+      "search": 22.362,
+      "read": 80.39,
+      "resolver": 1.673,
+      "other": 5.56,
+      "total": 109.984,
+      "answerable": true
+    },
+    {
+      "search": 23.757,
+      "read": 78.639,
+      "resolver": 1.625,
+      "other": 5.414,
+      "total": 109.435,
+      "answerable": true
+    },
+    {
+      "search": 22.922,
+      "read": 79.525,
+      "resolver": 1.624,
+      "other": 0.582,
+      "total": 104.652,
+      "answerable": true
+    },
+    {
+      "search": 4413.701,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 4.856,
+      "total": 4418.557,
+      "answerable": false
+    },
+    {
+      "search": 22.484,
+      "read": 82.819,
+      "resolver": 1.698,
+      "other": 0.641,
+      "total": 107.643,
+      "answerable": true
+    },
+    {
+      "search": 21.723,
+      "read": 79.531,
+      "resolver": 1.563,
+      "other": 0.614,
+      "total": 103.431,
+      "answerable": true
+    },
+    {
+      "search": 21.336,
+      "read": 79.741,
+      "resolver": 1.513,
+      "other": 0.644,
+      "total": 103.233,
+      "answerable": true
+    },
+    {
+      "search": 21.282,
+      "read": 78.744,
+      "resolver": 1.475,
+      "other": 0.573,
+      "total": 102.073,
+      "answerable": true
+    },
+    {
+      "search": 21.79,
+      "read": 81.439,
+      "resolver": 1.521,
+      "other": 5.55,
+      "total": 110.301,
+      "answerable": true
+    },
+    {
+      "search": 4208.924,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.245,
+      "total": 4209.17,
+      "answerable": false
+    },
+    {
+      "search": 22.236,
+      "read": 79.9,
+      "resolver": 1.681,
+      "other": 5.741,
+      "total": 109.559,
+      "answerable": true
+    },
+    {
+      "search": 22.057,
+      "read": 81.038,
+      "resolver": 1.589,
+      "other": 5.354,
+      "total": 110.039,
+      "answerable": true
+    },
+    {
+      "search": 21.943,
+      "read": 82.014,
+      "resolver": 1.613,
+      "other": 5.473,
+      "total": 111.043,
+      "answerable": true
+    },
+    {
+      "search": 22.066,
+      "read": 81.501,
+      "resolver": 1.49,
+      "other": 5.385,
+      "total": 110.442,
+      "answerable": true
+    },
+    {
+      "search": 21.518,
+      "read": 80.602,
+      "resolver": 1.461,
+      "other": 0.576,
+      "total": 104.157,
+      "answerable": true
+    },
+    {
+      "search": 4264.089,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.103,
+      "total": 4269.191,
+      "answerable": false
+    },
+    {
+      "search": 24.548,
+      "read": 83.296,
+      "resolver": 1.65,
+      "other": 0.636,
+      "total": 110.131,
+      "answerable": true
+    },
+    {
+      "search": 23.337,
+      "read": 81.418,
+      "resolver": 1.868,
+      "other": 0.693,
+      "total": 107.316,
+      "answerable": true
+    },
+    {
+      "search": 23.965,
+      "read": 82.153,
+      "resolver": 1.621,
+      "other": 0.633,
+      "total": 108.371,
+      "answerable": true
+    },
+    {
+      "search": 21.997,
+      "read": 81.328,
+      "resolver": 1.591,
+      "other": 0.615,
+      "total": 105.532,
+      "answerable": true
+    },
+    {
+      "search": 22.263,
+      "read": 85.205,
+      "resolver": 1.531,
+      "other": 5.335,
+      "total": 114.334,
+      "answerable": true
+    },
+    {
+      "search": 4094.911,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.218,
+      "total": 4095.129,
+      "answerable": false
+    },
+    {
+      "search": 22.859,
+      "read": 81.781,
+      "resolver": 1.598,
+      "other": 5.397,
+      "total": 111.635,
+      "answerable": true
+    },
+    {
+      "search": 21.129,
+      "read": 80.984,
+      "resolver": 1.663,
+      "other": 5.463,
+      "total": 109.239,
+      "answerable": true
+    },
+    {
+      "search": 21.238,
+      "read": 81.219,
+      "resolver": 1.656,
+      "other": 5.356,
+      "total": 109.468,
+      "answerable": true
+    },
+    {
+      "search": 21.313,
+      "read": 82.016,
+      "resolver": 1.52,
+      "other": 5.224,
+      "total": 110.074,
+      "answerable": true
+    },
+    {
+      "search": 21.367,
+      "read": 79.292,
+      "resolver": 1.606,
+      "other": 0.574,
+      "total": 102.839,
+      "answerable": true
+    },
+    {
+      "search": 4211.75,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 5.214,
+      "total": 4216.964,
+      "answerable": false
+    },
+    {
+      "search": 22.213,
+      "read": 81.838,
+      "resolver": 1.585,
+      "other": 0.572,
+      "total": 106.208,
+      "answerable": true
+    },
+    {
+      "search": 21.116,
+      "read": 81.205,
+      "resolver": 1.55,
+      "other": 0.577,
+      "total": 104.448,
+      "answerable": true
+    },
+    {
+      "search": 21.815,
+      "read": 82.148,
+      "resolver": 1.535,
+      "other": 0.571,
+      "total": 106.068,
+      "answerable": true
+    },
+    {
+      "search": 21.399,
+      "read": 81.245,
+      "resolver": 1.582,
+      "other": 0.514,
+      "total": 104.74,
+      "answerable": true
+    },
+    {
+      "search": 21.519,
+      "read": 82.24,
+      "resolver": 1.473,
+      "other": 5.538,
+      "total": 110.77,
+      "answerable": true
+    },
+    {
+      "search": 4078.297,
+      "read": 0.0,
+      "resolver": 0.0,
+      "other": 0.212,
+      "total": 4078.509,
+      "answerable": false
+    },
+    {
+      "search": 22.129,
+      "read": 81.698,
+      "resolver": 1.58,
+      "other": 5.52,
+      "total": 110.927,
+      "answerable": true
+    },
+    {
+      "search": 21.978,
+      "read": 82.939,
+      "resolver": 1.532,
+      "other": 5.453,
+      "total": 111.902,
+      "answerable": true
+    },
+    {
+      "search": 21.116,
+      "read": 79.583,
+      "resolver": 1.621,
+      "other": 5.226,
+      "total": 107.547,
+      "answerable": true
+    }
+  ],
+  "seed": 9071,
+  "notes": 10000,
+  "scope_families": 50,
+  "complete_families": 50,
+  "cases": 300,
+  "correct": 300,
+  "mode": "text",
+  "cold_seconds": 5.75,
+  "index_seconds": 646.81,
+  "p50_ms": 109.1,
+  "p95_ms": 4298.1,
+  "max_response_bytes": 376,
+  "peak_child_kib": 450076,
+  "index_bytes": 48885760,
+  "reader": "deterministic exact-match verifier"
+}

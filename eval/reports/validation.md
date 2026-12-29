@@ -35,3 +35,14 @@ The 1,000-note run met the one-second p95 target. At 10,000 notes the slowest fi
 On twelve two-link fixtures, scoped text alone and one-hop expansion each retrieved 0/12 target passages. Two-hop expansion retrieved 11/12. For the missed query, three similarly named seed notes and the first bridge filled the compact response before the remedy appeared. The graph remains opt-in. In a separate fixture, a query with no matching vocabulary retrieved the decision only when the changed-file signal was enabled. Modifying the anchored file then produced a conflict. See the [signal comparison](signals.json).
 
 Reproduce with `"$(uv tool dir)/basic-memory/bin/python" eval/signals.py --out /tmp/signals.json` after building the debug resolver.
+
+## Maintenance pilot and latency attribution
+
+In two fresh backend sessions, direct Basic Memory text search and the AMK brief each selected the correct file for all ten repository maintenance questions. Five questions had earlier, superseded locations. Neither profile returned one of those locations in either round. The fixture records the same question as the reason for the decision, and a deterministic reader selects the last visible file instruction in the highest ranked matching packet. This measures file selection in a known repository. It does not measure a hosted model's independent task success or correction frequency during everyday work. [Individual decisions](repository-pilot.json)
+
+| Corpus | Verified | Median | Overall p95 | Answerable p95 | Empty-result p95 |
+|---|---:|---:|---:|---:|---:|
+| [100 notes](query-profile-100.json) | 144/144 | 81.1 ms | 93.4 ms | 144.5 ms | 84.3 ms |
+| [10,000 notes](query-profile-10000.json) | 300/300 | 109.1 ms | 4,298.1 ms | 113.7 ms | 4,424.0 ms |
+
+The slowest 15 of 300 large-corpus queries were all expected to return empty. Dividing the sum of measured search time by the sum of elapsed time over those 15 calls attributes 99.92% to the `bm_search` call. None reached a note read or the Rust resolver. This isolates the backend call, which includes transport and server processing. Distinguishing its internal ranking, scope filtering and fallback costs requires a backend trace. These observations did not trigger a change to the production retrieval path.
