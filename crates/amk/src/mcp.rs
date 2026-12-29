@@ -5,6 +5,8 @@ use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
+    sync::Arc,
+    time::Duration,
 };
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines},
@@ -34,7 +36,7 @@ struct Server {
 // A single Basic Memory session stays warm across memory queries. If a call is
 // cancelled, its worker is dropped so a late response cannot reach another caller.
 struct Worker {
-    _child: Child,
+    child: Child,
     input: ChildStdin,
     lines: Lines<BufReader<ChildStdout>>,
 }
@@ -53,11 +55,28 @@ impl Worker {
         let input = child.stdin.take().context("missing worker stdin")?;
         let lines = BufReader::new(child.stdout.take().context("missing worker stdout")?).lines();
         Ok(Self {
-            _child: child,
+            child,
             input,
             lines,
         })
     }
+    async fn close(self) {
+        let Self {
+            mut child,
+            input,
+            lines,
+        } = self;
+        drop(input);
+        drop(lines);
+        // EOF lets the adapter close its Basic Memory session before exiting.
+        if tokio::time::timeout(Duration::from_secs(5), child.wait())
+            .await
+            .is_err()
+        {
+            let _ = child.kill().await;
+        }
+    }
+
     async fn call(&mut self, action: &str, arguments: Value) -> Result<Value> {
         let mut request = serde_json::to_vec(&json!({"action":action,"arguments":arguments}))?;
         request.push(b'\n');
@@ -255,17 +274,20 @@ impl ServerHandler for Server {
     }
 }
 pub fn serve(runtime: &Path, repo: PathBuf, hosted: bool) -> Result<()> {
-    let server = Server::new(runtime, repo, hosted)?;
+    let server = Arc::new(Server::new(runtime, repo, hosted)?);
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?
         .block_on(async {
-            match server.serve(rmcp::transport::stdio()).await {
+            match server.clone().serve(rmcp::transport::stdio()).await {
                 Ok(session) => {
                     session.waiting().await?;
                 }
                 Err(rmcp::service::ServerInitializeError::ConnectionClosed(_)) => {}
                 Err(error) => return Err(error.into()),
+            }
+            if let Some(worker) = server.worker.lock().await.take() {
+                worker.close().await;
             }
             Ok(())
         })
@@ -274,6 +296,34 @@ pub fn serve(runtime: &Path, repo: PathBuf, hosted: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn closing_worker_delivers_eof() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let dir = temp.path();
+        std::fs::write(dir.join("backend-interpreter"), "/bin/sh")?;
+        std::fs::write(
+            dir.join("app.py"),
+            r#"read -r request || exit 1
+printf '%s\n' '{"result":{"status":"ok"}}'
+while read -r request; do :; done
+touch "$2/closed"
+"#,
+        )?;
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?
+            .block_on(async {
+                let mut worker = Worker::start(dir, dir)?;
+                assert_eq!(
+                    worker.call("brief", json!({})).await?["result"]["status"],
+                    "ok"
+                );
+                worker.close().await;
+                assert!(dir.join("closed").is_file());
+                anyhow::Ok(())
+            })
+    }
+
     #[test]
     fn catalog_and_gate_are_independent_of_the_memory_backend() -> Result<()> {
         let missing = Path::new("/nonexistent-amk-test-runtime");
