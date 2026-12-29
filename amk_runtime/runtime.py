@@ -1,0 +1,526 @@
+"""Scoped local memory over the public Basic Memory stdio API."""
+
+import asyncio
+import hashlib
+import fcntl
+import json
+import os
+import re
+import subprocess
+import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
+from sections import neighbours, passage, reference
+
+SECRET = re.compile(
+    r"-----BEGIN .*PRIVATE KEY|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\b(?:gh[pousr]_|github_pat_|sk-)[\w-]{16,}|(?:password|api[_-]?key|token)\s*[:=]\s*\S+",
+    re.I,
+)
+KEY = re.compile(r"[a-z0-9][a-z0-9._-]{0,95}")
+BLOCK = re.compile(r"^<!-- amk:revision -->\n```json\n([^\n]+)\n```$", re.M)
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def encode(obj):
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+
+
+def git_root(directory):
+    return Path(
+        subprocess.check_output(
+            [
+                "git",
+                "-C",
+                directory,
+                "rev-parse",
+                "--path-format=absolute",
+                "--git-common-dir",
+            ],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    ).resolve()
+
+
+def decision_path(scope, key):
+    if not KEY.fullmatch(key):
+        raise ValueError("invalid decision key")
+    return f"Projects/{scope}/{key}.md"
+
+
+class Memory:
+    def __init__(self, profile):
+        self.p = profile
+        self.vault = Path(profile["vault"]).resolve(strict=True)
+        self.scope = str(uuid.UUID(profile["scope"]))
+        self.active_session = None
+        self.root = "Projects/" + self.scope
+
+    def checked(self, relative):
+        path = self.vault / relative
+        if (
+            not relative.startswith(self.root + "/")
+            or path.resolve() != path
+            or not path.is_relative_to(self.vault)
+        ):
+            raise ValueError("path outside scope")
+        return path
+
+    @asynccontextmanager
+    async def session(self):
+        if self.active_session is not None:
+            yield self.active_session
+            return
+        listing = json.loads(
+            subprocess.check_output(
+                [self.p["backend"], "project", "list", "--local", "--json"],
+                text=True,
+                timeout=30,
+            )
+        )
+        bound = next(
+            (x for x in listing["projects"] if x.get("name") == self.p["project"]), {}
+        )
+        if (
+            not bound.get("local_path")
+            or Path(bound["local_path"]).expanduser().resolve() != self.vault
+            or bound.get("sync")
+        ):
+            raise ValueError("local project binding changed or synchronization enabled")
+        params = StdioServerParameters(
+            command=self.p["backend"],
+            args=["mcp", "--project", self.p["project"]],
+            env={
+                **os.environ,
+                "HF_HUB_OFFLINE": "1",
+                "BASIC_MEMORY_NO_PROMOS": "1",
+                "BASIC_MEMORY_SEMANTIC_EMBEDDING_PROVIDER": "fastembed",
+                "BASIC_MEMORY_CLOUD_MODE": "false",
+            },
+        )
+        async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
+            await session.initialize()
+            required = {
+                "bm_search",
+                "bm_context",
+                "bm_read",
+                "bm_write",
+                "bm_edit",
+                "bm_delete",
+            }
+            self.tools = {t.name for t in (await session.list_tools()).tools}
+            if not required.issubset(self.tools):
+                raise RuntimeError("Basic Memory does not expose all required tools")
+
+            async def call(name, **args):
+                result = await session.call_tool(
+                    name, dict(project=self.p["project"], output_format="json", **args)
+                )
+                if result.is_error:
+                    raise RuntimeError(f"{name} rejected request")
+                data = result.structured_content
+                if isinstance(data, dict) and "result" in data:
+                    data = data["result"]
+                if not isinstance(data, dict) or data.get("error"):
+                    raise RuntimeError(f"{name} unavailable")
+                return data
+
+            yield call
+
+    async def read(self, call, key):
+        path = decision_path(self.scope, key)
+        if self.purge_marker(key).exists() or not self.checked(path).is_file():
+            return [], None
+        note = await call("bm_read", identifier=path)
+        records = [json.loads(m) for m in BLOCK.findall(note["content"])]
+        if not records or any(
+            r["scope"] != self.scope or r["key"] != key for r in records
+        ):
+            raise ValueError("unrecognized note format")
+        return records, note["checksum"]
+
+    def resolve(self, records, key, valid_at, known_at):
+        req = dict(
+            scope=self.scope,
+            key=key,
+            valid_at=valid_at,
+            known_at=known_at,
+            revisions=records,
+        )
+        proc = subprocess.run(
+            [self.p["resolver"], "resolve"],
+            input=encode(req),
+            text=True,
+            capture_output=True,
+            timeout=5,
+        )
+        if proc.returncode:
+            raise ValueError("invalid decision history or query time")
+        return json.loads(proc.stdout)
+
+    def purge_marker(self, key):
+        decision_path(self.scope, key)
+
+        identifier = hashlib.sha256(f"{self.scope}/{key}".encode()).hexdigest()
+        return Path(self.p["state"]) / ("forgotten-" + identifier)
+
+    @asynccontextmanager
+    async def writer(self):
+        state = Path(self.p["state"])
+        state.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with (state / (self.scope + ".lock")).open("a") as lock:
+            # Waiting asynchronously allows the holder to finish its MCP request.
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    await asyncio.sleep(0.05)
+            yield
+
+    async def forget(self, key, checksum, apply):
+        async with self.writer(), self.session() as call:
+            marker = self.purge_marker(key)
+            path = decision_path(self.scope, key)
+            if not self.checked(path).is_file():
+                return {"status": "deleted" if marker.exists() else "empty"}
+            note = await call("bm_read", identifier=path)
+            if note["checksum"] != checksum:
+                return {"status": "stale", "checksum": note["checksum"]}
+            if not apply:
+                return {
+                    "status": "preview",
+                    "revisions": len(BLOCK.findall(note["content"])),
+                    "checksum": checksum,
+                }
+            marker.touch(mode=0o600)
+            await call("bm_delete", identifier=path, expected_checksum=checksum)
+            return {"status": "deleted"}
+
+    def fingerprints(self, files):
+        root = Path(self.p["worktree"])
+        result = {}
+        for name in files:
+            path = root / name
+            if path.resolve() != path or not path.is_relative_to(root):
+                raise ValueError("invalid file anchor")
+            if path.is_file():
+                with path.open("rb") as stream:
+                    result[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+            else:
+                result[name] = None
+        return result
+
+    async def regressions(self):
+        rows_checked = 0
+        errors = []
+        async with self.session() as call:
+            for path in sorted(self.legacy_paths()):
+                if (
+                    Path(path).parent.as_posix() != self.root
+                    or "<!-- amk:revision -->" not in self.checked(path).read_text()
+                ):
+                    continue
+                key = Path(path).stem
+                rows, _ = await self.read(call, key)
+                for row in rows:
+                    if not row.get("supersedes"):
+                        continue
+                    result = self.resolve(
+                        rows, key, row["valid_from"], row["recorded_at"]
+                    )
+                    rows_checked += 1
+                    if result.get("revision") != row["id"]:
+                        errors.append(row["id"])
+        return dict(
+            status="fail" if errors else "pass", checked=rows_checked, failures=errors
+        )
+
+    async def record(
+        self,
+        key,
+        text,
+        reason,
+        source,
+        op,
+        base=None,
+        effective=None,
+        kind="decision",
+        files=(),
+    ):
+        op = str(uuid.UUID(op))
+        path = decision_path(self.scope, key)
+        self.checked(path)
+        fields = [text, reason, source, *files]
+        if (
+            kind not in {"decision", "preference", "recipe", "handoff", "observation"}
+            or any(
+                not isinstance(s, str)
+                or not s.strip()
+                or len(s) > 2048
+                or SECRET.search(s)
+                or "\n" in s
+                or "<!--" in s
+                for s in fields
+            )
+            or len(files) > 16
+        ):
+            raise ValueError("unsupported or sensitive input")
+        if any(Path(f).is_absolute() or ".." in Path(f).parts for f in files):
+            raise ValueError("invalid file anchor")
+        if effective and datetime.fromisoformat(effective).tzinfo is None:
+            raise ValueError("effective timestamp needs timezone")
+        async with self.writer():
+            if self.purge_marker(key).exists():
+                return {"status": "forgotten"}
+            async with self.session() as call:
+                records, checksum = await self.read(call, key)
+                payload = dict(
+                    text=text,
+                    reason=reason,
+                    source=source,
+                    kind=kind,
+                    files=list(files),
+                )
+                for r in records:
+                    if r["id"] == op:
+                        same = (
+                            all(r[k] == v for k, v in payload.items())
+                            and r.get("effective_input") == effective
+                        )
+                        return {
+                            "status": "unchanged" if same else "conflict",
+                            "checksum": checksum,
+                        }
+                if checksum != base:
+                    return {"status": "conflict", "checksum": checksum}
+                stamp = now()
+                rev = dict(
+                    payload,
+                    id=op,
+                    scope=self.scope,
+                    key=key,
+                    recorded_at=stamp,
+                    anchors=self.fingerprints(files),
+                    effective_input=effective,
+                    valid_from=effective or stamp,
+                    valid_to=(
+                        datetime.now(timezone.utc) + timedelta(days=14)
+                    ).isoformat()
+                    if kind == "handoff"
+                    else None,
+                    supersedes=[r["id"] for r in records],
+                )
+                self.resolve([*records, rev], key, rev["valid_from"], stamp)
+                section = f"\n## {op}\n{text}\n\n{reason}\n\n<!-- amk:revision -->\n```json\n{encode(rev)}\n```\n"
+                if checksum:
+                    await call(
+                        "bm_edit",
+                        identifier=path,
+                        command="append",
+                        content=section,
+                        expected_checksum=checksum,
+                    )
+                else:
+                    await call(
+                        "bm_write",
+                        identifier=path,
+                        title=key,
+                        content=f"# {key}\n{section}",
+                        overwrite=False,
+                    )
+                _, updated = await self.read(call, key)
+                return {
+                    "status": "updated" if checksum else "created",
+                    "checksum": updated,
+                    "revision": op,
+                }
+
+    def legacy_paths(self):
+        folder = self.checked(self.root + "/index.md").parent
+        paths = {
+            p.relative_to(self.vault).as_posix()
+            for p in folder.rglob("*.md")
+            if p.resolve() == p and p.is_file()
+        }
+        for name in self.p.get("shared_notes", []):
+            path = self.vault / name
+            if (
+                Path(name).parts[:1] == ("Global",)
+                and path.resolve() == path
+                and path.is_file()
+                and path.suffix == ".md"
+            ):
+                paths.add(name)
+        return paths
+
+    async def expand_note(self, ref, checksum):
+        async with self.session() as call:
+            for path in self.legacy_paths():
+                if reference(path) != ref:
+                    continue
+                note = await call("bm_read", identifier=path)
+                if note["checksum"] != checksum or "<!-- amk:" in note["content"]:
+                    return {"status": "stale"}
+                if SECRET.search(note["content"]):
+                    return {"status": "rejected"}
+                return {
+                    "status": "ok",
+                    "path": path,
+                    "content": note["content"][:2400],
+                    "checksum": checksum,
+                }
+        return {"status": "empty"}
+
+    async def brief(self, task, files=(), budget=1200, valid_at=None, known_at=None):
+        if not task.strip() or not 128 <= budget <= 1200:
+            raise ValueError("nonempty query and budget 128..1200 required")
+        historical = valid_at is not None or known_at is not None
+        valid_at, known_at = valid_at or now(), known_at or now()
+        async with self.session() as call:
+            mode = self.p.get("mode", "text")
+            degraded = []
+            try:
+                result = await call(
+                    "bm_search", query=task, path=self.root, mode=mode, page_size=20
+                )
+            except RuntimeError:
+                if mode != "hybrid":
+                    raise
+                mode = "text"
+                degraded.append("semantic")
+                result = await call(
+                    "bm_search", query=task, path=self.root, mode=mode, page_size=20
+                )
+            paths = self.legacy_paths()
+            legacy_candidates = []
+            ranks = {}
+            for hit in result.get("results", []):
+                path = hit.get("file_path", "").removeprefix(self.p["project"] + "/")
+                if path not in paths:
+                    continue
+                legacy_candidates.append(path)
+                if Path(path).parent.as_posix() == self.root:
+                    ranks.setdefault(Path(path).stem, len(ranks) + 1)
+            legacy_candidates.extend(
+                p for p in sorted(paths) if p.startswith("Global/")
+            )
+            legacy_items = []
+            seen = set()
+            for path in legacy_candidates:
+                if path in seen or len(seen) >= 30:
+                    continue
+                seen.add(path)
+                raw = await call("bm_read", identifier=path)
+                body = raw["content"]
+                if "<!-- amk:recipe -->" in body:
+                    continue
+                if "<!-- amk:revision -->" in body:
+                    continue
+                if Path(path).parent.as_posix() == self.root:
+                    ranks.pop(Path(path).stem, None)
+                if SECRET.search(body) or historical:
+                    continue
+                selected = passage(body, task)
+                if selected:
+                    legacy_items.append(
+                        (
+                            1 / (60 + len(seen)),
+                            dict(
+                                **selected,
+                                path=path,
+                                ref=reference(path),
+                                checksum=raw["checksum"],
+                                kind="legacy",
+                            ),
+                        )
+                    )
+                if self.p.get("graph") and len(seen) <= 3:
+                    links = neighbours(body)
+                    legacy_candidates.extend(
+                        p for p in sorted(paths) if Path(p).stem.casefold() in links
+                    )
+            candidates = set(ranks)
+            if files:
+                folder = self.checked(self.root + "/index.md").parent
+                candidates.update(
+                    p.stem
+                    for p in folder.glob("*.md")
+                    if p.resolve() == p and "<!-- amk:revision -->" in p.read_text()
+                )
+            items = legacy_items
+            conflicts = []
+            for key in sorted(candidates):
+                if not KEY.fullmatch(key):
+                    continue
+                rows, checksum = await self.read(call, key)
+                resolved = self.resolve(rows, key, valid_at, known_at)
+                if resolved["status"] == "conflict" and key in ranks:
+                    conflicts.append(key)
+                if resolved["status"] != "ok":
+                    continue
+                row = next(r for r in rows if r["id"] == resolved["revision"])
+                if (
+                    row.get("anchors")
+                    and self.fingerprints(row["anchors"]) != row["anchors"]
+                ):
+                    conflicts.append(key)
+                    continue
+                anchor = bool(set(files).intersection(row["files"]))
+                if not anchor and key not in ranks:
+                    continue
+                score = (1 / (60 + ranks[key]) if key in ranks else 0) + (
+                    1 / 61 if anchor else 0
+                )
+                items.append(
+                    (
+                        score,
+                        dict(
+                            key=key,
+                            text=row["text"],
+                            reason=row["reason"],
+                            source=row["source"],
+                            revision=row["id"],
+                            checksum=checksum,
+                            path=decision_path(self.scope, key),
+                        ),
+                    )
+                )
+            answer = dict(
+                status="empty", items=[], conflicts=[], mode=mode, degraded=degraded
+            )
+            for key in conflicts:
+                if (
+                    len(
+                        encode(
+                            dict(
+                                answer,
+                                status="conflict",
+                                conflicts=[*answer["conflicts"], key],
+                            )
+                        ).encode()
+                    )
+                    <= budget
+                ):
+                    answer["conflicts"].append(key)
+                answer["status"] = "conflict"
+            for _, item in sorted(
+                items, key=lambda v: (-v[0], v[1].get("key", v[1]["path"]))
+            ):
+                trial = dict(
+                    answer,
+                    status="conflict" if conflicts else "ok",
+                    items=[*answer["items"], item],
+                )
+                if len(encode(trial).encode()) <= budget:
+                    answer = trial
+                if len(answer["items"]) == 5:
+                    break
+            return answer

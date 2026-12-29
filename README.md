@@ -59,6 +59,10 @@ The default vault is `~/Obsidian/SharedAgentMemory`. The Basic Memory project is
 
 New and cloned software projects belong under `~/workspaces/`.
 
+## Scoped decisions and cross-session recall
+
+The optional Rust and Python runtime records sourced decisions, tracks retroactive corrections, and serves compact evidence through MCP. It includes a disposable local evaluation lab. See the [runtime guide](docs/scoped-memory.md), [implementation plan](docs/local-memory-plan.es.md), and [measured retrieval results](eval/reports/retrieval.md).
+
 ## Client support
 
 ### Codex

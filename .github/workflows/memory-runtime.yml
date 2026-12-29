@@ -1,0 +1,25 @@
+name: Local memory runtime
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-memory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install pinned Basic Memory
+        run: uv tool install --python 3.14 basic-memory==1.1.0
+      - name: Build and verify temporal resolver
+        run: |
+          cargo build --locked
+          python3 eval/temporal.py
+      - name: Verify the scoped runtime using real MCP processes
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          scripts/install-runtime.sh
+          python3 eval/runtime.py

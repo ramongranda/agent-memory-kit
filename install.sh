@@ -11,6 +11,7 @@ CONFIG_ROOT="${XDG_CONFIG_HOME:-$HOME/.config}"
 DATA_ROOT="${XDG_DATA_HOME:-$HOME/.local/share}"
 CACHE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/agent-memory-kit"
 INSTALL_BREF=1
+INSTALL_AMK=0
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -24,6 +25,7 @@ By default, also builds Bref and installs a user-level desktop launcher.
 Options:
   --vault PATH   Use PATH instead of ~/Obsidian/SharedAgentMemory
   --without-bref Configure the shared memory backend without installing Bref
+  --with-amk     Install the optional scoped CLI and MCP server (requires cargo)
   --help         Show this help
 
 Environment overrides:
@@ -46,6 +48,10 @@ while (($#)); do
       (($# >= 2)) || fail "--vault requires a path"
       VAULT_PATH="$2"
       shift 2
+      ;;
+    --with-amk)
+      INSTALL_AMK=1
+      shift
       ;;
     --without-bref)
       INSTALL_BREF=0
@@ -267,6 +273,9 @@ preflight_clients
 prepare_vault
 configure_codex
 configure_copilot
+if ((INSTALL_AMK)); then
+  "$SCRIPT_DIR/scripts/install-runtime.sh"
+fi
 
 if ((INSTALL_BREF)); then
   install_bref

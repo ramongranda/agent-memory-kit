@@ -1,0 +1,68 @@
+# Scoped local memory
+
+The optional `amk` CLI and MCP server share one Python adapter to Basic Memory 1.1.0 and a Rust decision resolver. One server process serves each client and keeps its backend connection open. Markdown holds the evidence. Open the same files in Bref to inspect revisions and sources.
+
+## Install and bind
+
+Install the stable Rust toolchain with Cargo first. The installer uses the Python interpreter in the uv environment that supplies Basic Memory.
+
+```bash
+./install.sh --with-amk
+cd ~/workspaces/example
+amk bind --project global
+amk doctor
+amk inventory
+```
+
+With Basic Memory already installed, `scripts/install-runtime.sh` installs just the optional component. `bind` creates a new UUID and a private local profile for the Git common directory. Worktrees share the UUID. To reconnect an existing vault on another machine, pass its original UUID using `--scope UUID`. `--share 'Global/Shared Agent Memory Preferences.md'` allows that specific existing note. Add each shared note explicitly. Pass `--mode hybrid` when local FastEmbed weights are available. The default textual search works offline. `--graph` enables exploration of Markdown wikilinks. Relative file anchors refer to the current worktree.
+
+## Choose a client profile
+
+Generate client files into a new directory. The command displays the resulting paths.
+
+```bash
+amk client-profile "$HOME/.config/amk-example-clients"
+env CODEX_HOME="$HOME/.config/amk-example-clients/codex" codex
+env COPILOT_HOME="$HOME/.config/amk-example-clients/copilot" copilot
+```
+
+Authenticate within a selected client if required. Each profile registers one stdio endpoint using an absolute launcher and checkout path. To return to the original client setup, launch the client normally. Access through the original Basic Memory server or the filesystem remains governed by those tools. These profiles scope retrieval and do not isolate mutually untrusted operating system users.
+
+## Record, retrieve, revise and forget
+
+The CLI reads JSON on stdin. The operation UUID identifies one write and must be reused for a retry. The write returns a checksum. The following fixture can be used in a disposable project.
+
+```bash
+amk record <<'JSON'
+{"key":"export-header","text":"Use X-Atlas-Compat in the legacy exporter.","reason":"The older consumer requires this spelling.","source":"decision:atlas-02","op":"c34ab84e-d495-4c64-a30e-f86d1194ecd1","files":["src/export.rs"]}
+JSON
+echo '{"task":"export-header","files":["src/export.rs"]}' | amk brief
+echo '{"key":"export-header"}' | amk review
+amk regressions
+```
+
+Use a new UUID and the last checksum in `base` for a correction. For a retroactive change, specify `effective` with an ISO timestamp and timezone. Read a historical decision with independent `valid_at` and `known_at`. An outdated base produces `conflict`. An anchored file change requires review before reuse. A handoff expires after 14 days. The compact response is limited using UTF-8 bytes as a conservative context budget. It can contain fewer than five passages. Native decisions support expansion by key, revision and checksum. Older Markdown notes return a passage and reference for expansion.
+
+Use `amk forget` with the key and checksum for a preview, then include `"apply":true` to remove that key's history. A local marker prevents retries from restoring it. Keep the profile state directory when restoring a vault. Copies kept outside this kit, independent client histories and backups need their own retention policy.
+
+## Review a recipe
+
+`amk propose` takes a recipe name, two to five decision keys and a counterexample. Both decisions must have current, distinct source identifiers. `amk recipe` takes the name and recomputes the supporting evidence. Changed, missing or expired evidence makes the recipe stale. Source identifiers describe provenance supplied by the author. A reviewer's judgment is needed to establish that they actually refer to independent evidence.
+
+## Reproduce the evaluations
+
+```bash
+cargo build --locked
+python3 eval/temporal.py
+python3 eval/runtime.py
+python3 eval/client-registration.py
+python3 tools/lab/replay.py --mode hybrid --weights "$HOME/.basic-memory/fastembed_cache" --variant B --out out/B
+python3 tools/lab/replay.py --mode hybrid --weights "$HOME/.basic-memory/fastembed_cache" --variant C --out out/C
+python3 tools/lab/score.py --baseline out/B --candidate out/C --report out/report.md
+```
+
+The retrieval fixture uses temporary storage and copies provisioned model weights. Corpus seed, model, mode, evidence and individual timings are stored in the output directory. Review the [retrieval comparison](../eval/reports/retrieval.md) and [multilingual comparison](../eval/reports/multilingual.md). These measure returned evidence. The temporal, recipe and MCP checks use separate cases. Model-generated coding success and long-term reduction of repeated mistakes need independent measurements.
+
+## Removal
+
+Launch the clients with their previous profiles. The optional components are the generated profile directory, the `~/.local/bin/amk` launcher and `runtime/` under the installer root. Their removal leaves Basic Memory notes intact. Bindings and deletion markers live under `$XDG_CONFIG_HOME/agent-memory-kit/` or `~/.config/agent-memory-kit/`. Keep markers together with the corresponding vault backup.
