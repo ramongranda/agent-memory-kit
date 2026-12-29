@@ -224,7 +224,7 @@ class FieldPilotTests(unittest.TestCase):
             db.execute("UPDATE events SET observed='2020-01-02T09:00:00+00:00'")
 
     def test_close_then_next_preserves_report(self):
-        self.pilot("start")
+        self.assertIs(self.pilot("start")["finalized"], False)
         self.pilot(
             "log",
             "reused",
@@ -236,13 +236,18 @@ class FieldPilotTests(unittest.TestCase):
         )
         self.pilot("log", "no-match", str(uuid.uuid4()), "--empty-reason", "budget")
         self.expire_period()
+        expired = self.pilot("status")
+        self.assertEqual(expired["status"], "closed")
+        self.assertIs(expired["finalized"], False)
         closed = self.pilot("close")
+        self.assertIs(closed["finalized"], True)
         self.assertEqual(closed["status"], "closed")
         self.assertEqual(closed["observations"], 2)
         archive = self.db.with_name("report.json")
         raw = archive.read_bytes()
         self.assertEqual(json.loads(raw), closed)
         new = self.pilot("next")
+        self.assertIs(new["finalized"], False)
         self.assertEqual(
             (new["period"], new["status"], new["observations"], new["activity_days"]),
             (2, "active", 0, 0),

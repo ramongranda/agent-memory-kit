@@ -99,7 +99,7 @@ def main():
             ).fetchone()
         if not period:
             parser.error("unknown observation period")
-        period_id, start, end, _ = period
+        period_id, start, end, finalized = period
         active = now < datetime.fromisoformat(end)
         if args.action == "log":
             if not active:
@@ -134,6 +134,7 @@ def main():
             reuse_directions[direction] = count
         report = dict(
             period=period_id,
+            finalized=bool(finalized),
             status="active" if active else "closed",
             start=start,
             end=end,
@@ -149,6 +150,7 @@ def main():
             if active:
                 parser.error("observation window still active")
             db.execute("UPDATE periods SET finalized=1 WHERE id=?", (period_id,))
+            report["finalized"] = True
             target = folder / "report.json"
             temp = folder / "report.tmp"
             temp.write_text(json.dumps(report, indent=2) + "\n")
