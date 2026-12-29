@@ -37,7 +37,17 @@ impl Fixture {
         )?)
     }
     async fn both(&self, name: &str, args: Value) -> Result<Value> {
-        let packet = self.cli(name, args.clone()).await?;
+        let binary = self.home.path().join("amk");
+        let packet: Value = serde_json::from_str(
+            &self
+                .run(
+                    binary.to_str().context("invalid binary path")?,
+                    &[name],
+                    None,
+                    Some(args.clone()),
+                )
+                .await?,
+        )?;
         ensure!(self.client(name, args).await? == packet);
         Ok(packet)
     }

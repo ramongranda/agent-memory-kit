@@ -120,7 +120,9 @@ impl Fixture {
         if let Some((k, v)) = profile {
             command.env(k, v);
         }
-        let mut child = command.spawn()?;
+        let mut child = command
+            .spawn()
+            .with_context(|| format!("spawn {program} in {}", self.repo.display()))?;
         let output = tokio::time::timeout(Duration::from_secs(100), async {
             if let Some(value) = input {
                 child
@@ -133,7 +135,11 @@ impl Fixture {
             Ok::<_, anyhow::Error>(child.wait_with_output().await?)
         })
         .await??;
-        ensure!(output.status.success(), "fixture command failed: {program}");
+        ensure!(
+            output.status.success(),
+            "fixture command failed: {program}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
         Ok(String::from_utf8(output.stdout)?)
     }
     async fn amk(&self, args: &[&str], input: Value) -> Result<Value> {

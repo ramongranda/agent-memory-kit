@@ -86,16 +86,9 @@ impl Backend {
         lab: &Fixture,
         profile: &Value,
         args: Value,
-        program: Option<Command>,
     ) -> Result<(Value, [f64; 2])> {
-        let mut cmd = match program {
-            Some(cmd) => cmd,
-            None => {
-                let mut cmd = lab.command(native()?.to_str().unwrap())?;
-                cmd.arg("eval-brief");
-                cmd
-            }
-        };
+        let mut cmd = lab.command(native()?.to_str().unwrap())?;
+        cmd.arg("eval-brief");
         let mut child = cmd
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -186,7 +179,6 @@ pub async fn signals(lab: &Fixture, out: &Path) -> Result<()> {
                     lab,
                     &profile,
                     json!({"task":format!("symptom{n} and symptom{n}")}),
-                    None,
                 )
                 .await?;
             let items = packet["items"].as_array().unwrap();
@@ -218,7 +210,7 @@ pub async fn signals(lab: &Fixture, out: &Path) -> Result<()> {
     let query = || json!({"task":"undocumented-failure"});
     for (enabled, key) in [(false, "anchor_False"), (true, "anchor_True")] {
         profile["worktree_anchors"] = json!(enabled);
-        let (packet, _) = backend.packet(lab, &profile, query(), None).await?;
+        let (packet, _) = backend.packet(lab, &profile, query()).await?;
         data[key] = json!(packet["items"]
             .as_array()
             .unwrap()
@@ -227,7 +219,7 @@ pub async fn signals(lab: &Fixture, out: &Path) -> Result<()> {
     }
     fs::write(anchor, "# changed fixture\n")?;
     data["changed_anchor_status"] =
-        backend.packet(lab, &profile, query(), None).await?.0["status"].clone();
+        backend.packet(lab, &profile, query()).await?.0["status"].clone();
     backend.close().await?;
     report(out, data)
 }
@@ -295,14 +287,19 @@ const TASKS: [(&str, &str, &str, &str); 10] = [
     ),
 ];
 pub async fn repo_pilot(lab: &mut Fixture, out: &Path) -> Result<()> {
-    let checkout = lab.home.path().join("checkout");
+    let workspaces = PathBuf::from(env::var_os("HOME").context("missing home")?).join("workspaces");
+    fs::create_dir_all(&workspaces)?;
+    let scratch = tempfile::Builder::new()
+        .prefix("amk-pilot-")
+        .tempdir_in(workspaces)?;
+    let checkout = scratch.path().join("checkout");
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     lab.run(
         "git",
         &[
             "clone",
             "--quiet",
-            "--local",
+            "--no-hardlinks",
             source.to_str().unwrap(),
             checkout.to_str().unwrap(),
         ],
@@ -340,7 +337,7 @@ pub async fn repo_pilot(lab: &mut Fixture, out: &Path) -> Result<()> {
                 let mut packets = Vec::new();
                 if variant == "amk" {
                     let result = backend
-                        .packet(lab, &profile, json!({"task":question}), None)
+                        .packet(lab, &profile, json!({"task":question}))
                         .await?
                         .0;
                     packets.extend(

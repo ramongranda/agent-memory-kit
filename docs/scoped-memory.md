@@ -157,11 +157,11 @@ The profiler records elapsed time per query for backend search, note reads, the 
 
 ## Alternating-order latency comparison
 
-Use a full Git checkout containing baseline commit `8047065`. Both versions receive the same input, resolver, Basic Memory process and open text index. Each query is timed twice in alternating order, balanced across families for each world and time cut. The runner checks both complete response packets and the expected answer or abstention. Query time includes the adapter and the backend calls. The initial import, index build and opening the session are outside those timings.
+Use a full Git checkout containing baseline commit `8047065`. Both versions receive the same input, resolver, Basic Memory process and open text index. Each query is timed twice in alternating order, balanced across families for each world and time cut. The runner checks both complete response packets and the expected answer or abstention. Query time includes the adapter and the backend calls. The initial import, index build and opening the session are outside those timings. The baseline predates the current empty-result diagnostic. Strict packet comparison reports that difference. Pass `--allow-empty-reason` to accept the two documented historical-miss reasons, record each one in the paired output and continue checking all other fields.
 
 ```bash
 cargo build --locked
 mkdir -p out/paired
-cargo run --locked -p amk --example lab -- heldout --notes 10000 --paired-latency --out out/paired/latency.json
+cargo run --locked -p amk --example lab -- heldout --notes 10000 --paired-latency --allow-empty-reason --out out/paired/latency.json
 cargo run --locked -p amk --example retrieval -- latency out/paired/latency.json
 ```

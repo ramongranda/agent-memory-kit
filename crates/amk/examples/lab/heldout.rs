@@ -25,6 +25,9 @@ pub struct Options {
     backend_trace: bool,
     #[arg(long,conflicts_with_all=["compare","profile","backend_trace"])]
     paired_latency: bool,
+    /// Allow the current empty packet to include its documented diagnostic.
+    #[arg(long, requires = "paired_latency")]
+    allow_empty_reason: bool,
     #[arg(long, default_value_t = 9071)]
     seed: i64,
     #[arg(long)]
@@ -86,8 +89,7 @@ fn seed(lab: &Fixture, o: &Options) -> Result<Vec<Vec<World>>> {
                     ("kind", json!("decision")),
                     ("files", json!([])),
                 ];
-                let row: indexmap::IndexMap<_, _> = fields.into_iter().collect();
-                let encoded = row
+                let encoded = fields
                     .iter()
                     .map(|(k, v)| format!("{}:{v}", json!(k)))
                     .collect::<Vec<_>>()
@@ -339,7 +341,7 @@ pub async fn replay(lab: &Fixture, o: Options) -> Result<()> {
                             .packet(&backend, &profile, query.clone())
                             .await?
                     } else {
-                        backend.packet(lab, &profile, query.clone(), None).await?
+                        backend.packet(lab, &profile, query.clone()).await?
                     };
                     let ms = start.elapsed().as_secs_f64() * 1000.;
                     let texts: Vec<_> = result["items"]
@@ -350,10 +352,22 @@ pub async fn replay(lab: &Fixture, o: Options) -> Result<()> {
                         .collect();
                     let ok = texts == expected.as_deref().into_iter().collect::<Vec<_>>()
                         && result["status"] == if expected.is_some() { "ok" } else { "empty" };
+                    let mut comparable = result.clone();
                     if historical.is_some() {
+                        if o.allow_empty_reason && variant == "current" && expected.is_none() {
+                            if let Some(reason) =
+                                comparable.as_object_mut().unwrap().remove("empty_reason")
+                            {
+                                ensure!(
+                                    reason == "no_match" || reason == "scope_empty",
+                                    "unexpected historical miss reason"
+                                );
+                                row["current_empty_reason"] = reason;
+                            }
+                        }
                         ensure!(
-                            ok && prior.as_ref().is_none_or(|p| p == &result),
-                            "packet mismatch in family {family}, world {world_index}, cut {cut}"
+                            ok && prior.as_ref().is_none_or(|p| p == &comparable),
+                            "packet mismatch in family {family}, world {world_index}, cut {cut}: {variant} returned {result}, prior {prior:?}"
                         );
                         row[variant] = json!({"search":round(phases[0],1000.),"read":round(phases[1],1000.),"total":round(ms,1000.)});
                     }
@@ -383,7 +397,7 @@ pub async fn replay(lab: &Fixture, o: Options) -> Result<()> {
                             }
                         }
                     }
-                    prior = Some(result);
+                    prior = Some(comparable);
                 }
                 if historical.is_some() {
                     paired.push(row);
