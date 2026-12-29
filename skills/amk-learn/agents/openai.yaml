@@ -1,0 +1,4 @@
+interface:
+  display_name: "AMK learning"
+  short_description: "Record verified AMK observations and decisions"
+  default_prompt: "Use $amk-learn to preserve the verified outcome in this repository's scope."

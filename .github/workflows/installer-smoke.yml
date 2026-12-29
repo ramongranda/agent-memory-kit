@@ -16,5 +16,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Validate skill catalog and profile lifecycle
+        run: |
+          python3 scripts/skills.py validate
+          python3 tests/test_skills.py
+
       - name: Run full installer in a disposable Ubuntu runner
         run: bash tests/installer-smoke.sh

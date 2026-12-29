@@ -1,0 +1,4 @@
+interface:
+  display_name: "AMK onboarding"
+  short_description: "Connect a Git checkout to an approved AMK project"
+  default_prompt: "Use $amk-onboarding to check this repository's binding and prepare an authorized client."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "AMK recall"
+  short_description: "Retrieve current AMK evidence before a task"
+  default_prompt: "Use $amk-recall to recover verified decisions relevant to this task."

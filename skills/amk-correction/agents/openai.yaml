@@ -1,0 +1,4 @@
+interface:
+  display_name: "AMK corrections"
+  short_description: "Revise AMK evidence and resolve competing revisions"
+  default_prompt: "Use $amk-correction to compare conflicting project guidance before applying a correction."

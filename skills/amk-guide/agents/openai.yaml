@@ -1,0 +1,4 @@
+interface:
+  display_name: "AMK workflow guide"
+  short_description: "Choose a scoped Agent Memory Kit workflow"
+  default_prompt: "Use $amk-guide to identify the right memory workflow for this checkout."

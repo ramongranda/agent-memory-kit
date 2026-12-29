@@ -1,0 +1,4 @@
+interface:
+  display_name: "AMK handoff"
+  short_description: "Transfer interrupted work between agents through AMK"
+  default_prompt: "Use $amk-handoff to transfer verified progress and the next safe check."

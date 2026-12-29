@@ -1,0 +1,4 @@
+interface:
+  display_name: "AMK maintenance"
+  short_description: "Audit AMK scope health and stale references"
+  default_prompt: "Use $amk-maintenance to audit this memory scope and report stale evidence."

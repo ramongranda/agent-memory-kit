@@ -1,0 +1,4 @@
+interface:
+  display_name: "AMK history"
+  short_description: "Reconstruct evidence at two AMK knowledge cutoffs"
+  default_prompt: "Use $amk-history to reconstruct what was known at two points in time."

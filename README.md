@@ -4,6 +4,8 @@
 
 The Ubuntu installer sets up a shared vault and client connections. An optional Rust and Python runtime adds scoped search, decision history, source checks and human-reviewed sharing across repositories.
 
+[Agent skills](docs/skills.md) · Nine scoped workflows, optional SkyVektor integration and a shared installer for four clients.
+
 ## Why this setup
 
 Each agent keeps its own configuration and session history. Agent Memory Kit gives compatible agents a shared memory service and a common folder of ordinary Markdown files:

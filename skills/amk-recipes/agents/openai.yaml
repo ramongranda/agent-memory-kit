@@ -1,0 +1,4 @@
+interface:
+  display_name: "AMK recipes"
+  short_description: "Validate and propose reusable AMK recipes"
+  default_prompt: "Use $amk-recipes to evaluate a procedure against its evidence and counterexample."
