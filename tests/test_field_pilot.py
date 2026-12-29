@@ -223,6 +223,12 @@ class FieldPilotTests(unittest.TestCase):
             )
             db.execute("UPDATE events SET observed='2020-01-02T09:00:00+00:00'")
 
+    def test_history_before_start_and_page_limits(self):
+        self.assertEqual(self.pilot("history"), {"status": "not-started"})
+        for limit in ("0", "101"):
+            self.assertIn("--limit must be", self.pilot("history", "--limit", limit, error=True))
+        self.assertFalse(self.db.exists())
+
     def test_close_then_next_preserves_report(self):
         self.assertIs(self.pilot("start")["finalized"], False)
         self.pilot(
@@ -252,6 +258,13 @@ class FieldPilotTests(unittest.TestCase):
             (new["period"], new["status"], new["observations"], new["activity_days"]),
             (2, "active", 0, 0),
         )
+        page = self.pilot("history", "--limit", "1")
+        self.assertEqual(page["next_before"], 2)
+        self.assertEqual([row["period"] for row in page["periods"]], [2])
+        older = self.pilot("history", "--before", "2")
+        self.assertIsNone(older["next_before"])
+        summary_fields = ("period", "start", "end", "finalized", "status", "observations")
+        self.assertEqual(older["periods"], [{key: closed[key] for key in summary_fields}])
         for field in ("counts", "empty_reasons", "reuse_directions"):
             self.assertFalse(any(new[field].values()))
         self.pilot("log", "reused", str(uuid.uuid4()))

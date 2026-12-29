@@ -44,6 +44,9 @@ def main():
     for name in ("start", "next", "close"):
         commands.add_parser(name)
     commands.add_parser("status").add_argument("--period", type=int)
+    history = commands.add_parser("history")
+    history.add_argument("--limit", type=int, default=12)
+    history.add_argument("--before", type=int, help="only periods below this period number")
     event = commands.add_parser("log")
     event.add_argument("outcome", choices=OUTCOMES)
     event.add_argument("event_id", type=uuid.UUID)
@@ -51,6 +54,8 @@ def main():
     event.add_argument("--writer", choices=CLIENTS)
     event.add_argument("--reader", choices=CLIENTS)
     args = parser.parse_args()
+    if args.action == "history" and not 1 <= args.limit <= 100:
+        parser.error("--limit must be between 1 and 100")
     if args.action == "log" and (args.writer or args.reader) and args.outcome != "reused":
         parser.error("--writer and --reader apply only to reused")
     if args.action == "log" and args.empty_reason is not None and args.outcome != "no-match":
@@ -81,6 +86,22 @@ def main():
         db.execute("BEGIN IMMEDIATE")
         now = datetime.now(timezone.utc)
         initialize(db)
+        if args.action == "history":
+            rows = db.execute(
+                "SELECT id, start, end, finalized, "
+                "(SELECT count(*) FROM events WHERE period_id = periods.id) "
+                "FROM periods WHERE (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?",
+                (args.before, args.before, args.limit + 1),
+            ).fetchall()
+            periods = [
+                dict(period=number, start=start, end=end, finalized=bool(finalized),
+                     status="active" if now < datetime.fromisoformat(end) else "closed",
+                     observations=count)
+                for number, start, end, finalized, count in rows[:args.limit]
+            ]
+            cursor = periods[-1]["period"] if len(rows) > args.limit else None
+            print(json.dumps(dict(periods=periods, next_before=cursor)))
+            return
         period = db.execute(
             "SELECT id,start,end,finalized FROM periods ORDER BY id DESC LIMIT 1"
         ).fetchone()

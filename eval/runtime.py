@@ -63,6 +63,9 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     retry = json.loads(run([*pilot, "log", "reused", event, "--writer", "codex", "--reader", "copilot"]))
     assert report == retry == pilot_mcp("pilot-status", {"period": 1})
     assert report["observations"] == report["reuse_directions"]["codex->copilot"] == 1
+    history = pilot_mcp("pilot-history", {"limit": 1})
+    assert history == json.loads(run([*pilot, "history", "--limit", "1"]))
+    assert history["periods"][0]["observations"] == 1
     original_repo = repo
     repo = Path(tmp) / "second"
     repo.mkdir()

@@ -264,6 +264,12 @@ def serve(mem, allow_hosted_handoff=False):
         """Read the latest or a numbered field-pilot period for the bound repository."""
         return await pilot("status", *([] if period is None else ["--period", str(period)]))
 
+    @server.tool(annotations={"readOnlyHint": True})
+    async def amk_pilot_history(limit: int = 12, before: int | None = None):
+        """List pilot periods newest first. Pass next_before as before for the next page."""
+        options = [] if before is None else ["--before", str(before)]
+        return await pilot("history", "--limit", str(limit), *options)
+
     @server.tool
     async def amk_pilot_log(
         outcome: Literal["reused", "repeated-correction", "obsolete", "no-match"],
@@ -496,7 +502,7 @@ def main():
     )
     credentials.add_argument("arguments", nargs=argparse.REMAINDER)
     pilot = sub.add_parser("pilot", help="manage this repository's field pilot")
-    pilot.add_argument("action", choices=("start", "status", "log", "close", "next"))
+    pilot.add_argument("action", choices=("start", "status", "log", "close", "next", "history"))
     pilot.add_argument("arguments", nargs=argparse.REMAINDER)
     bind_parser = sub.add_parser("bind")
     bind_parser.add_argument("--project", default="global")
