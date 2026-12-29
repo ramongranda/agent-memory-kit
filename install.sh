@@ -147,7 +147,7 @@ name, expected = sys.argv[2], os.path.realpath(sys.argv[3])
 project = next((p for p in data.get("projects", []) if p.get("name") == name), None)
 if project is None:
     raise SystemExit(1)
-actual = os.path.realpath(project.get("local_path") or project.get("path") or "")
+actual = os.path.realpath(os.path.expanduser(project.get("local_path") or project.get("path") or ""))
 if actual != expected:
     print(f"Project {name!r} already points to {actual}, not {expected}.", file=sys.stderr)
     print("No existing project path was changed. Choose another project name or move it explicitly.", file=sys.stderr)
@@ -187,7 +187,7 @@ configure_copilot() {
   local copilot_available=0
   if command -v copilot >/dev/null; then
     copilot_available=1
-  elif command -v code >/dev/null && code --list-extensions 2>/dev/null | grep -qi '^github\.copilot-chat$'; then
+  elif command -v code >/dev/null && code --list-extensions 2>/dev/null | grep -i '^github\.copilot-chat$' >/dev/null; then
     copilot_available=1
   fi
   ((copilot_available)) || return 0
