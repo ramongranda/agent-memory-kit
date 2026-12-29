@@ -80,4 +80,4 @@ For a stdio client, configure:
 - Arguments: `mcp --project global`.
 - Environment: `BASIC_MEMORY_NO_PROMOS=1`.
 
-Each client has its own global-instructions mechanism. Copy the managed section from `templates/shared-memory-instructions.md` into the appropriate user-level instruction file so the agent knows to search and update shared memory. Installing an MCP server alone does not guarantee that an agent will use it in every session.
+Each client has its own global-instructions mechanism. Render the managed section with the intended Basic Memory project name `python3 scripts/merge-instructions.py PATH_TO_CLIENT_RULES templates/shared-memory-instructions.md --project global` so the agent knows to search and update shared memory. Installing an MCP server alone does not guarantee that an agent will use it in every session.
