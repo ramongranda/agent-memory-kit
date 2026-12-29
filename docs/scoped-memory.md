@@ -99,3 +99,9 @@ The draft stays under the user's private state directory. Pending drafts expire 
 ## Restore an offline text profile
 
 For a synthetic transfer, run `python3 eval/portability.py seed /tmp/amk-fixture` on the source machine. Copy that generated fixture directory and run `python3 eval/portability.py restore /tmp/amk-fixture` on the target with the runtime installed. The fixture deliberately includes an old snapshot of a forgotten note. The check verifies the current decision and the continued suppression of that snapshot after rebuilding search. For an offline restoration, register the empty destination project first, copy the Markdown and deletion markers, then run `basic-memory reindex --search --project PROJECT`. Bind the new checkout using the original scope UUID.
+
+Current queries include changed worktree paths, including both names of a detected Git rename. Historical queries use only explicitly supplied file paths. Use `--ignore-worktree` when binding to disable automatic path collection. File contents stay out of the retrieval query.
+
+## Hosted handoff evaluation
+
+`python3 eval/hosted-handoff.py` runs Codex → Copilot and Copilot → Codex in separate clean profiles using two random synthetic decisions. It checks the stored record, the reader's answer and the MCP tool names actually invoked. To enable it, supply dedicated lab credentials through `AMK_LAB_CODEX_API_KEY` and `AMK_LAB_COPILOT_TOKEN`. Without them the result is `not_run`. The two independent stdio client tests and CLI registration checks can run locally without hosted credentials.

@@ -2,7 +2,7 @@
 
 **A local-first, shared Markdown memory vault for coding agents.** Connect Codex, GitHub Copilot, and other MCP-compatible clients to one knowledge base, then browse the same notes in Bref or any Markdown editor.
 
-Agent Memory Kit is an installer and integration guide. It does not provide another AI model or replace your agents: it gives them a durable place to search for decisions, project conventions, environment notes, and fixes across sessions.
+The Ubuntu installer sets up a shared vault and client connections. An optional Rust and Python runtime adds scoped search, decision history, source checks and human-reviewed sharing across repositories.
 
 ## Why this setup
 

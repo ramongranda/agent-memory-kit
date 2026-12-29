@@ -57,6 +57,7 @@ def bind(args, root):
         backend=binary,
         resolver=str(resolver),
         mode=args.mode,
+        worktree_anchors=not args.ignore_worktree,
         graph=args.graph,
         graph_hops=args.graph_hops,
         handoff_days=args.handoff_days,
@@ -216,6 +217,7 @@ def main():
     bind_parser = sub.add_parser("bind")
     bind_parser.add_argument("--project", default="global")
     bind_parser.add_argument("--scope")
+    bind_parser.add_argument("--ignore-worktree", action="store_true")
     bind_parser.add_argument("--graph-hops", type=int, choices=[1, 2], default=1)
     bind_parser.add_argument("--handoff-days", type=int, default=14)
     bind_parser.add_argument("--graph", action="store_true")

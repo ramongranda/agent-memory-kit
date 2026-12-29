@@ -247,6 +247,37 @@ class Memory:
             await call("bm_delete", identifier=path, expected_checksum=checksum)
             return {"status": "deleted"}
 
+    def changed_paths(self):
+        worktree = Path(self.p["worktree"])
+        if not (worktree / ".git").exists() or not self.p.get("worktree_anchors", True):
+            return set()
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(worktree),
+                "status",
+                "--porcelain=v1",
+                "-z",
+                "--untracked-files=normal",
+            ],
+            capture_output=True,
+            timeout=5,
+        )
+        if result.returncode:
+            return set()
+        items = iter(result.stdout.split(b"\0"))
+        names = set()
+        for item in items:
+            if len(item) < 4:
+                continue
+            names.add(os.fsdecode(item[3:]))
+            if b"R" in item[:2] or b"C" in item[:2]:
+                names.add(os.fsdecode(next(items, b"")))
+            if len(names) >= 64:
+                break
+        return names
+
     def fingerprints(self, files):
         root = Path(self.p["worktree"])
         result = {}
@@ -453,6 +484,7 @@ class Memory:
         if not task.strip() or not 128 <= budget <= 1200:
             raise ValueError("nonempty query and budget 128..1200 required")
         historical = valid_at is not None or known_at is not None
+        files = set(files) | (set() if historical else self.changed_paths())
         valid_at, known_at = valid_at or now(), known_at or now()
         async with self.session() as call:
             mode = self.p.get("mode", "text")
@@ -551,14 +583,14 @@ class Memory:
                 if resolved["status"] != "ok":
                     continue
                 row = next(r for r in rows if r["id"] == resolved["revision"])
+                anchor = bool(files.intersection(row["files"]))
+                if not anchor and key not in ranks:
+                    continue
                 if (
                     row.get("anchors")
                     and self.fingerprints(row["anchors"]) != row["anchors"]
                 ):
                     conflicts.append(key)
-                    continue
-                anchor = bool(set(files).intersection(row["files"]))
-                if not anchor and key not in ranks:
                     continue
                 score = (1 / (60 + ranks[key]) if key in ranks else 0) + (
                     1 / 61 if anchor else 0
