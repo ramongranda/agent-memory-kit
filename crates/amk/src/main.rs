@@ -1,4 +1,5 @@
 //! Resolve one scoped decision at two points in time from JSON on stdin.
+mod launcher;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -173,7 +174,7 @@ fn resolve(request: &Request, range: bool) -> Result<Value, &'static str> {
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if args != ["resolve"] && args != ["timeline"] {
-        return Err("usage: amk {resolve|timeline} < request.json".into());
+        return launcher::dispatch(&args, &std::env::current_exe()?);
     }
     let request = serde_json::from_reader(std::io::stdin().lock())?;
     println!("{}", resolve(&request, args == ["timeline"])?);
