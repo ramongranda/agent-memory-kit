@@ -40,6 +40,7 @@ export PATH="$FAKE_BIN:$ORIGINAL_PATH"
 
 "$REPO_ROOT/install.sh"
 
+export PATH="$HOME/.local/bin:$PATH"
 test -x "$HOME/.local/bin/basic-memory"
 test -x "$HOME/.local/opt/agent-memory-kit/bref/bin/bref"
 test -x "$HOME/.local/bin/bref"
