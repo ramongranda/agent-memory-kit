@@ -61,7 +61,7 @@ New and cloned software projects belong under `~/workspaces/`.
 
 ## Scoped decisions and cross-session recall
 
-The optional Rust and Python runtime records sourced decisions, tracks retroactive corrections, and serves compact evidence through MCP. It includes a disposable local evaluation lab. See the [runtime guide](docs/scoped-memory.md), [implementation plan](docs/local-memory-plan.es.md), and [validation results](eval/reports/validation.md).
+The optional Rust and Python runtime records sourced decisions, tracks retroactive corrections, and serves compact evidence through MCP. When a brief flags competing decisions, agents can use `amk compare` or the MCP tool `amk_compare` to read both versions and cite their sources. It includes a disposable local evaluation lab. See the [runtime guide](docs/scoped-memory.md), [implementation plan](docs/local-memory-plan.es.md), and [validation results](eval/reports/validation.md).
 
 ## Reusable credentials on Ubuntu
 

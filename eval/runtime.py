@@ -95,10 +95,34 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     original_note = note.read_text()
     head = original_note[original_note.rindex("## " + changed["op"]) :]
     sibling_id = str(uuid.uuid4())
-    note.write_text(original_note + "\n" + head.replace(changed["op"], sibling_id))
+    sibling = head.replace(changed["op"], sibling_id).replace(
+        changed["text"], "Use sibling format"
+    )
+    note.write_text(
+        original_note + "\n" + sibling.replace("fixture:01", "fixture:sibling")
+    )
     branches = cli("brief", dict(task="header"))
-    assert branches["conflict_details"]["header"] == dict(
-        reason="competing_revisions", revisions=sorted([changed["op"], sibling_id])
+    detail = branches["conflict_details"]["header"]
+    assert detail["reason"] == "competing_revisions"
+    assert detail["revisions"] == sorted([changed["op"], sibling_id])
+    request = dict(
+        key="header", checksum=detail["checksum"], revisions=[sibling_id, changed["op"]]
+    )
+    compared = cli("compare", request)
+    assert [r["id"] for r in compared["revisions"]] == request["revisions"]
+    assert compared["revisions"][0]["source"] == "fixture:sibling"
+    assert compared["revisions"][0]["text"] == "Use sibling format"
+    for row in compared["revisions"]:
+        assert row["reason"] == changed["reason"]
+        assert row["recorded_at"] and row["valid_from"] and row["valid_to"] is None
+    assert compared["revisions"][1]["text"] == changed["text"]
+    assert compared["revisions"][1]["source"] == changed["source"]
+    assert (
+        cli("compare", dict(request, checksum=updated["checksum"]))["status"] == "stale"
+    )
+    assert (
+        cli("compare", dict(request, revisions=[sibling_id, "missing"]))["status"]
+        == "empty"
     )
     reviewed = cli("review", dict(key=item["key"]))
     remove = dict(key=item["key"], checksum=reviewed["checksum"])

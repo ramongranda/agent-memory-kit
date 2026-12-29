@@ -613,7 +613,9 @@ class Memory:
                     continue
                 if resolved["status"] == "conflict" and key in ranks:
                     conflicts[key] = dict(
-                        reason="competing_revisions", revisions=resolved["revisions"]
+                        reason="competing_revisions",
+                        revisions=resolved["revisions"],
+                        checksum=checksum,
                     )
                 if resolved["status"] != "ok":
                     continue

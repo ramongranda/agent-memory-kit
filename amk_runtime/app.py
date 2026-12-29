@@ -104,6 +104,8 @@ async def dispatch(mem, command, args):
     key = args["key"]
     async with mem.session() as call:
         rows, checksum = await mem.read(call, key)
+        if command == "compare" and not rows:
+            return {"status": "stale"}
         if not rows:
             return dict(status="empty")
         if command == "review":
@@ -116,6 +118,36 @@ async def dispatch(mem, command, args):
             )
         if checksum != args.get("checksum"):
             return dict(status="stale", checksum=checksum)
+        if command == "compare":
+            requested = args.get("revisions")
+            if (
+                not isinstance(requested, list)
+                or len(requested) != 2
+                or not all(isinstance(value, str) and value for value in requested)
+                or requested[0] == requested[1]
+            ):
+                raise ValueError("two distinct revision IDs required")
+            by_id = {row["id"]: row for row in rows}
+            if any(value not in by_id for value in requested):
+                return {"status": "empty"}
+            fields = (
+                "id",
+                "text",
+                "reason",
+                "source",
+                "recorded_at",
+                "valid_from",
+                "valid_to",
+            )
+            return {
+                "status": "ok",
+                "key": key,
+                "checksum": checksum,
+                "revisions": [
+                    {field: by_id[value].get(field) for field in fields}
+                    for value in requested
+                ],
+            }
         if command == "expand":
             resolved = mem.resolve(
                 rows, key, args.get("valid_at") or now(), args.get("known_at") or now()
@@ -228,6 +260,19 @@ def serve(mem, allow_hosted_handoff=False):
             mem, "expand", locals_payload(key, revision, checksum, valid_at, known_at)
         )
 
+    @server.tool(annotations={"readOnlyHint": True})
+    async def amk_compare(key: str, revisions: list[str], checksum: str):
+        """Compare two cited revisions as evidence. Neither revision is selected or applied."""
+        return await dispatch(
+            mem,
+            "compare",
+            {
+                "key": key,
+                "revisions": revisions,
+                "checksum": checksum,
+            },
+        )
+
     @server.tool
     async def amk_record(
         key: str,
@@ -311,6 +356,7 @@ def main():
         "brief",
         "review",
         "expand",
+        "compare",
         "forget",
         "propose",
         "recipe",
