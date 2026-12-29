@@ -219,12 +219,23 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     today = dict(original, key="schedule", files=[], op=str(uuid.uuid4()))
     initial = cli("record", today)
     boundary = "2099-01-02T00:00:00.000000001Z"
+    next_week = "2099-01-09T00:00:00Z"
+    later = cli(
+        "record",
+        dict(
+            today,
+            text="Week two",
+            effective=next_week,
+            op=str(uuid.uuid4()),
+            base=initial["checksum"],
+        ),
+    )
     future = dict(
         today,
         text="Future A",
         effective=boundary,
         op=str(uuid.uuid4()),
-        base=initial["checksum"],
+        base=later["checksum"],
     )
     scheduled = cli("record", future)
     schedule_note = vault / "Projects" / scope / "schedule.md"
@@ -252,6 +263,10 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     assert existing["conflict_details"]["schedule"]["revisions"] == expected_ids
     before = schedule_note.read_bytes()
     snapshot = cli("review", {"key": "schedule"})
+    compared = cli(
+        "compare",
+        dict(key="schedule", revisions=expected_ids, checksum=snapshot["checksum"]),
+    )
     attempted = dict(future, base=snapshot["checksum"], op=str(uuid.uuid4()))
     denied = cli("record", attempted)
     assert denied == {
@@ -275,3 +290,49 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     at_boundary = cli("brief", {"task": "schedule", "valid_at": boundary})
     assert at_boundary["conflict_details"]["schedule"]["revisions"] == expected_ids
     print("PASS effective-date guard and preserved scheduled alternatives")
+
+    resolution = dict(
+        key="schedule",
+        revisions=expected_ids,
+        checksum=compared["checksum"],
+        effective=boundary,
+        text="Reviewed format",
+        reason="Both importers accept it",
+        source="fixture:schedule-review",
+        op=str(uuid.uuid4()),
+    )
+    history = schedule_note.read_bytes()
+    assert cli("resolve-conflict", resolution)["status"] == "stale"
+    assert schedule_note.read_bytes() == history
+    fresh = cli(
+        "compare",
+        dict(
+            key="schedule",
+            revisions=expected_ids,
+            checksum=at_boundary["conflict_details"]["schedule"]["checksum"],
+        ),
+    )
+    resolution["checksum"] = fresh["checksum"]
+    assert (
+        cli("resolve-conflict", dict(resolution, effective=next_week))["status"]
+        == "stale"
+    )
+    result = json.loads(
+        run([python, ROOT / "eval/mcp_client.py", "resolve-conflict"], resolution)
+    )
+    assert result["status"] == "updated"
+    assert cli("resolve-conflict", resolution)["status"] == "unchanged"
+    for when, expected in (
+        ("2099-01-02T00:00:00Z", corrected["revision"]),
+        (boundary, result["revision"]),
+        (next_week, later["revision"]),
+    ):
+        brief = cli("brief", {"task": "schedule", "valid_at": when})
+        assert brief["status"] == "ok"
+        assert (
+            next(row for row in brief["items"] if row.get("key") == "schedule")[
+                "revision"
+            ]
+            == expected
+        )
+    print("PASS scheduled resolution, stale comparison and subsequent plan")

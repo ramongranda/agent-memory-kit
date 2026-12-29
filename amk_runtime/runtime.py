@@ -337,7 +337,16 @@ class Memory:
         )
 
     async def resolve_conflict(
-        self, key, revisions, checksum, text, reason, source, op, files=()
+        self,
+        key,
+        revisions,
+        checksum,
+        text,
+        reason,
+        source,
+        op,
+        files=(),
+        effective=None,
     ):
         if (
             not isinstance(revisions, list)
@@ -357,7 +366,7 @@ class Memory:
             source,
             op,
             checksum,
-            None,
+            effective,
             "decision",
             files,
             sorted(revisions),
@@ -386,7 +395,10 @@ class Memory:
             raise ValueError("unsupported or sensitive input")
         if any(Path(f).is_absolute() or ".." in Path(f).parts for f in files):
             raise ValueError("invalid file anchor")
-        if effective and datetime.fromisoformat(effective).tzinfo is None:
+        if effective is not None and (
+            not isinstance(effective, str)
+            or datetime.fromisoformat(effective).tzinfo is None
+        ):
             raise ValueError("effective timestamp needs timezone")
         async with self.writer():
             if self.purge_marker(key).exists():
@@ -428,41 +440,33 @@ class Memory:
                 )
                 end = valid_to.isoformat() if valid_to else None
                 if records:
-                    current = self.resolve(
-                        records,
-                        key,
-                        stamp,
-                        stamp,
-                        include_next_start=not reviewed and not effective,
+                    if effective and not reviewed:
+                        current = self.resolve(records, key, stamp, stamp)
+                        if current["status"] == "conflict":
+                            return {**current, "checksum": checksum}
+                    target = self.resolve(
+                        records, key, valid_from, stamp, include_next_start=True
                     )
-                    competing = current.get("revisions", [])
-                    if reviewed and not set(reviewed).issubset(competing):
-                        return {"status": "stale", "checksum": checksum}
-                    if not reviewed:
-                        target = current
-                        if effective and not competing:
-                            target = self.resolve(
-                                records, key, valid_from, stamp, include_next_start=True
-                            )
-                            competing = target.get("revisions", [])
-                        if competing:
-                            return {
-                                "status": "conflict",
-                                "revisions": competing,
-                                "checksum": checksum,
-                            }
-                        if target["status"] == "ok":
-                            parents = [target["revision"]]
-                        # Stop at the next scheduled start so this correction cannot
-                        # become an extra branch alongside an already planned change.
-                        if "next_start" not in target:
-                            raise ValueError("update the configured temporal resolver")
-                        boundary = target["next_start"]
-                        if boundary and (
-                            valid_to is None
-                            or datetime.fromisoformat(boundary) < valid_to
-                        ):
-                            end = boundary
+                    competing = target.get("revisions", [])
+                    if reviewed:
+                        if not set(reviewed).issubset(competing):
+                            return {"status": "stale", "checksum": checksum}
+                    elif competing:
+                        return {
+                            "status": "conflict",
+                            "revisions": competing,
+                            "checksum": checksum,
+                        }
+                    elif target["status"] == "ok":
+                        parents = [target["revision"]]
+                    # Stop at the next scheduled start so a later plan retains its precedence.
+                    if "next_start" not in target:
+                        raise ValueError("update the configured temporal resolver")
+                    boundary = target["next_start"]
+                    if boundary and (
+                        valid_to is None or datetime.fromisoformat(boundary) < valid_to
+                    ):
+                        end = boundary
                 rev = dict(
                     payload,
                     id=op,

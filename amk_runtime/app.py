@@ -285,10 +285,19 @@ def serve(mem, allow_hosted_handoff=False):
         source: str,
         op: str,
         files: list[str] | None = None,
+        effective: str | None = None,
     ):
-        """Append a sourced decision replacing only the reviewed, currently conflicting revisions."""
+        """Resolve only the reviewed alternatives competing at the effective timestamp (default now)."""
         return await mem.resolve_conflict(
-            key, revisions, checksum, text, reason, source, op, files or []
+            key,
+            revisions,
+            checksum,
+            text,
+            reason,
+            source,
+            op,
+            files or [],
+            effective=effective,
         )
 
     @server.tool
