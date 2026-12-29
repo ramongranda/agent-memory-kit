@@ -6,6 +6,19 @@ The Ubuntu installer sets up a shared vault and client connections. An optional 
 
 [Agent skills](docs/skills.md) · Nine scoped workflows, optional SkyVektor integration and a shared installer for four clients.
 
+## Agent ecosystem
+
+Agent is a family of tools for coding agents. Choose the components that fit your workflow.
+
+| Project | Role |
+| --- | --- |
+| [Agent Memory Kit](https://github.com/ramongranda/agent-memory-kit) **(this repository)** | Share scoped Markdown memory across coding agents and manage local credentials. |
+| [SkyVektor](https://github.com/ramongranda/skyvektor) | Test desktop workflows in a simulator and compare scripted runs. |
+| [Agent Memory Studio](https://github.com/ramongranda/agent-memory-studio) | Explore AMK and SkyVektor results on the web and read exported snapshots on Android and iOS. |
+| [Agent DevOps Kit](https://github.com/ramongranda/agent-devops-kit) | Connect agents to Jenkins, Jira, Confluence, GitHub Actions and SonarQube through MCP. |
+
+AMK uses [Basic Memory](https://github.com/basicmachines-co/basic-memory) for the shared vault. [Bref](https://github.com/alarboulletmarin/bref) can browse the same Markdown files. The panel and native readers now live in Studio. Install them separately if you want to explore reports.
+
 ## Why this setup
 
 Each agent keeps its own configuration and session history. Agent Memory Kit gives compatible agents a shared memory service and a common folder of ordinary Markdown files:
