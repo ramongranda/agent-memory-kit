@@ -60,7 +60,7 @@ In the [29 December selection trial](../eval/reports/skill-selection.json), Code
 
 ## Observe skill use in client sessions
 
-Use the [client trial driver](../scripts/skill_trials.py) only with reviewed synthetic cases and installed profiles. Each live trial can use provider quota. It submits a single ordered batch of twenty classification requests, then three separate ordinary questions. The questions ask about a lost reply, conflicting decisions, and unrelated arithmetic. No probe asks for a skill by name. Batch results are not directly comparable with the one-session-per-case trial.
+Use the [client trial driver](../scripts/skill_trials.py) only with reviewed synthetic cases and installed profiles. Each live trial can use provider quota. It submits a single ordered batch of twenty classification requests, then four separate ordinary questions. The questions ask about a lost reply, conflicting decisions, a mock workflow variant and unrelated arithmetic. No probe asks for a skill by name. Batch results are not directly comparable with the one-session-per-case trial.
 
 ```sh
 python3 scripts/skill_trials.py --skyvektor ../skyvektor --live codex
@@ -84,7 +84,7 @@ A bound checkout can opt in through `amk record` on stdin or `amk_record` over M
 
 Use stable, non-sensitive labels of at most 48 characters, starting with a lowercase ASCII letter and continuing with lowercase letters, digits and internal single hyphens. Include 2–32 ordered steps. Use `failed` for an observed failure. Do not record commands, names, UI text or secrets. No background recording or inference from old prose takes place.
 
-AMK groups current observations by exact context and ordered steps within the binding. Three distinct keys, operation IDs and trimmed case-insensitive sources qualify. Source independence is declared and requires human verification. A current failure, changed anchor or conflicting workflow blocks the group. Withdrawn evidence stops counting. No extra database is needed. Scanning reads local notes and checks matching histories through Basic Memory, so latency grows with recorded workflows.
+AMK groups current observations by context and ordered steps within the binding. See the variant rules below. Three distinct keys, operation IDs and trimmed case-insensitive sources qualify. Source independence is declared and requires human verification. A current failure, changed anchor or conflicting workflow blocks the group. Withdrawn evidence stops counting. No extra database is needed. Scanning reads local notes and checks matching histories through Basic Memory, so latency grows with recorded workflows.
 
 1. Inspect `skill_proposal` at the threshold. On a lost response or `pattern_status` of `unavailable`, query `amk patterns` or `amk_patterns`. Keep keys and pins private. Do not repeat a committed observation with a new UUID.
 2. Review each supporting key, source and file. Check existing skills for overlap. Run `amk draft-skill PIN` from the same checkout using the returned 64-character pin. A changed evidence set can invalidate the pin.
@@ -92,3 +92,19 @@ AMK groups current observations by exact context and ordered steps within the bi
 4. Recheck the pin before use. Old drafts remain on disk after withdrawal and must be discarded manually. The command never installs, publishes or authorizes a skill.
 
 Run `"$(uv tool dir)/basic-memory/bin/python" eval/workflow_patterns.py` after `cargo build --locked` with Basic Memory on PATH for a disposable CLI and MCP exercise.
+
+## Review variants and measure changes
+
+Alongside exact matches, AMK considers pairs in the same context where one observed path adds a single `inspect` or `check-status`. Both paths must contribute to the three independent sources. Reordering steps, changing an effect or chaining several edits cannot qualify a pair. Failures and changed anchors on either path veto that comparison. The shorter path is a reference for review. It does not imply a check may be skipped. Use `amk patterns` for all matches.
+
+To associate a skill with a workflow family, add a separate line such as `<!-- amk-context: translation -->` or `<!-- amk-context: skyvektor-* -->` to `skills/NAME/SKILL.md` in the bound repository. Use a matching name in frontmatter. AMK reads local regular files up to 64 KiB, skips symbolic links and includes matched file hashes in the review pin. Inspect every `review_existing` hint before creating a new skill. The marker cannot authorize an edit. Drafts show both sequences and never copy skill instructions.
+
+From AMK, run a live trial before editing the reviewed skill. Save its JSON even if a case fails. After reviewing the diff and synchronizing the selected test profile, run the second command with the same model and cases.
+
+```sh
+mkdir -p target
+python3 scripts/skill_trials.py --skyvektor ../skyvektor --live codex > target/before.json
+python3 scripts/skill_trials.py --skyvektor ../skyvektor --live codex --baseline target/before.json > target/after.json
+```
+
+`comparison` reports changed skills, paired totals, gains and regressions. Any lost case takes precedence over gains. Missing responses, incomplete runs and mismatched suites, clients, model labels or catalogs cannot establish an improvement. Pin `--model` for reproducibility. The default label cannot detect a provider changing its default. Repeat trials to estimate variability. A single comparison measures routing, observed skill activation and required answer markers. Test actual operations separately and obtain human approval before adoption.

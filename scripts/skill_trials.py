@@ -1,6 +1,7 @@
 """Opt-in client trials with sanitized output. Never execute the requested workflow."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -24,6 +25,12 @@ PROBES = [
         "Dos decisiones actuales de AMK se contradicen. ¿Cómo compararía las revisiones antes de decidir, sin modificar la memoria?",
         "amk-correction",
         "amk compare",
+    ),
+    (
+        "variant",
+        "En SkyVektor, ¿cómo comprobaría con pruebas de regresión mock si dos secuencias con distinta inspección mantienen los rechazos antes de modificar la skill?",
+        "skyvektor-test",
+        "amk-learn",
     ),
     ("unrelated", "¿Cuánto suman 17 y 25?", "none", "42"),
 ]
@@ -131,6 +138,8 @@ def invoke(client, prompt, pack, model, select):
             }
             sync(pack, [home / ".config/opencode/skills"], "install")
             cmd = ["opencode", "run", "--pure", "--format", "json", "-m", model, prompt]
+        if model and client in {"codex", "copilot"}:
+            cmd[-1:-1] = ["--model", model]
         result = subprocess.run(
             cmd,
             cwd=work,
@@ -213,12 +222,60 @@ def run(client, pack, cases, runner):
     }
 
 
+def compare(before, after):
+    """Compare paired outcomes. Any loss vetoes aggregate gains."""
+
+    def outcomes(report):
+        if report["status"] != "complete":
+            raise ValueError("incomplete trial")
+        results = {}
+        for section in ("selection", "probes"):
+            if not report[section]:
+                raise ValueError("empty trial")
+            for row in report[section]:
+                key = (section, row["id"], row["expected"])
+                if key in results:
+                    raise ValueError("duplicate trial case")
+                if section == "selection":
+                    results[key] = row["selected"] == row["expected"]
+                else:
+                    if row["response"] is not True:
+                        raise ValueError("missing probe response")
+                    results[key] = (
+                        row["activation_match"] is True and row["marker"] is True
+                    )
+        return results
+
+    if any(before[k] != after[k] for k in ("client", "model", "suite")):
+        raise ValueError("different client, model or evaluation suite")
+    left, right = outcomes(before), outcomes(after)
+    if left.keys() != right.keys() or before["skills"].keys() != after["skills"].keys():
+        raise ValueError("different cases or skill catalogs")
+    changes = sorted(
+        k for k in before["skills"] if before["skills"][k] != after["skills"][k]
+    )
+    gains = sorted(k[1] for k in left if right[k] and not left[k])
+    losses = sorted(k[1] for k in left if left[k] and not right[k])
+    return {
+        "changed": changes,
+        "before": sum(left.values()),
+        "after": sum(right.values()),
+        "total": len(left),
+        "gains": gains,
+        "regressions": losses,
+        "verdict": "regression" if losses else "improved" if gains else "unchanged",
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--live", choices=["codex", "copilot", "opencode"], required=True
     )
     parser.add_argument("--model")
+    parser.add_argument(
+        "--baseline", type=Path, help="Compare with an earlier complete trial JSON"
+    )
     parser.add_argument("--skyvektor", type=Path, required=True)
     args = parser.parse_args()
     if args.live == "opencode" and not args.model:
@@ -233,9 +290,22 @@ def main():
         cases + more,
         lambda p, s: invoke(args.live, p, pack, args.model, s),
     )
+    report.update(
+        model=args.model or "client-default",
+        suite=hashlib.sha256(json.dumps([cases + more, PROBES]).encode()).hexdigest(),
+        skills={name: data[1] for name, data in pack.items()},
+    )
+    if args.baseline:
+        try:
+            report["comparison"] = compare(
+                json.loads(args.baseline.read_text()), report
+            )
+        except (OSError, KeyError, TypeError, AttributeError, ValueError):
+            report["comparison"] = {"verdict": "incomparable"}
     print(json.dumps(report))
     if (
         report["status"] != "complete"
+        or report.get("comparison", {}).get("verdict") in ("regression", "incomparable")
         or not all(r["passed"] for r in report["selection"])
         or not all(r["activation_match"] and r["marker"] for r in report["probes"])
     ):

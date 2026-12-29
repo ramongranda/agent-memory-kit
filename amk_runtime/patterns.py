@@ -34,7 +34,44 @@ def token(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def group(scope, entries, blocked):
+def shorter(signature):
+    context, steps = signature
+    return {
+        (context, steps[:i] + steps[i + 1 :])
+        for i, step in enumerate(steps)
+        if step in {"inspect", "check-status"} and len(steps) > 2
+    }
+
+
+def owners(root, context):
+    matches = {}
+    base = Path(root) / "skills"
+    if base.is_symlink() or not base.is_dir():
+        return matches
+    for folder in sorted(base.iterdir()):
+        file = folder / "SKILL.md"
+        if (
+            folder.is_symlink()
+            or not STEP.fullmatch(folder.name)
+            or file.is_symlink()
+            or not file.is_file()
+            or file.stat().st_size > 65536
+        ):
+            continue
+        data = file.read_bytes()
+        lines = data.decode("utf-8", errors="replace").splitlines()
+        if lines[:2] != ["---", "name: " + folder.name]:
+            continue
+        for line in lines:
+            marker = re.fullmatch(r"<!-- amk-context: ([a-z0-9-]+)([*]?) -->", line)
+            if marker and (
+                context == marker[1] or marker[2] and context.startswith(marker[1])
+            ):
+                matches[folder.name] = hashlib.sha256(data).hexdigest()
+    return matches
+
+
+def group(scope, entries, blocked, root=None):
     groups = defaultdict(list)
     for row, checksum in entries:
         signature = validate(row["workflow"])
@@ -42,31 +79,48 @@ def group(scope, entries, blocked):
             blocked.add(signature)
         else:
             groups[signature].append((row, checksum))
+    # Compare only observed pairs, never join through a chain of neighbours.
+    pairs = sorted(
+        (base, sig) for sig in groups for base in shorter(sig) if base in groups
+    )
     results = []
-    for signature, rows in sorted(groups.items()):
-        if signature in blocked:
+    for signature, variant in [(sig, None) for sig in sorted(groups)] + pairs:
+        if signature in blocked or variant in blocked:
+            continue
+        rows = groups[signature] + (groups[variant] if variant else [])
+        if variant and any(
+            signature in shorter(b) or b in shorter(variant) for b in blocked
+        ):
             continue
         seen_sources = set()
         seen_ops = set()
         evidence = []
+        represented = set()
         for row, checksum in sorted(rows, key=lambda pair: pair[0]["key"]):
             source = row["source"].strip().casefold()
             if source in seen_sources or row["id"] in seen_ops:
                 continue
             seen_sources.add(source)
             seen_ops.add(row["id"])
+            represented.add(validate(row["workflow"]))
             evidence.append((row["key"], row["id"], checksum))
-        if len(evidence) < MIN_SOURCES:
+        if len(evidence) < MIN_SOURCES or (variant and len(represented) != 2):
             continue
         context, steps = signature
+        matches = owners(root, context) if root else {}
+        identity = [scope, signature]
+        if variant or matches:
+            identity.extend([variant, matches])
         results.append(
             {
-                "name": "amk-pattern-" + token([scope, signature])[:16],
+                "name": "amk-pattern-" + token(identity)[:16],
                 "context": context,
                 "steps": list(steps),
+                "variant": list(variant[1]) if variant else None,
+                "review_existing": sorted(matches),
                 "support": len(evidence),
                 "keys": [key for key, _, _ in evidence],
-                "pin": token([scope, signature, evidence]),
+                "pin": token([*identity, evidence]),
             }
         )
     return results
@@ -118,7 +172,7 @@ async def scan(mem, call, trigger=None):
             for r, _ in entries
         ):
             return []
-    return group(mem.scope, entries, blocked)
+    return group(mem.scope, entries, blocked, mem.p["worktree"])
 
 
 async def discover(mem):
@@ -128,6 +182,16 @@ async def discover(mem):
 
 def render(candidate):
     sequence = " → ".join(f"`{step}`" for step in candidate["steps"])
+    if candidate.get("variant"):
+        sequence += "\n\nAlso observed\n\n" + " → ".join(
+            f"`{step}`" for step in candidate["variant"]
+        )
+        sequence += "\n\nCompare both paths. Preserve every required check."
+    if candidate.get("review_existing"):
+        sequence += (
+            "\n\nReview existing skills before creating another one: "
+            + ", ".join(candidate["review_existing"])
+        )
     return f"""---
 name: {candidate["name"]}
 description: Review a recurring {candidate["context"]} workflow before adapting it to another task in this repository.

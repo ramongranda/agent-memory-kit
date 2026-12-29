@@ -1,13 +1,50 @@
+import copy
 import json
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from skill_trials import observe, run
+from skill_trials import compare, observe, run
 
 
 class Trial(unittest.TestCase):
+    def test_paired_trial_veto(self):
+        before = {
+            "client": "codex",
+            "model": "test",
+            "suite": "v1",
+            "skills": {"amk-guide": "old"},
+            "status": "complete",
+            "selection": [{"id": "route", "expected": "amk-guide", "selected": "none"}],
+            "probes": [
+                {
+                    "id": "negative",
+                    "expected": "none",
+                    "response": True,
+                    "marker": True,
+                    "activation_match": True,
+                }
+            ],
+        }
+        after = copy.deepcopy(before)
+        after["skills"]["amk-guide"] = "new"
+        self.assertEqual(compare(before, after)["verdict"], "unchanged")
+        after["selection"][0]["selected"] = "amk-guide"
+        self.assertEqual(compare(before, after)["gains"], ["route"])
+        self.assertEqual(compare(before, after)["verdict"], "improved")
+        after["probes"][0]["activation_match"] = False
+        self.assertEqual(compare(before, after)["verdict"], "regression")
+        for change in [
+            {"client": "other"},
+            {"suite": "v2"},
+            {"status": "incomplete"},
+            {"probes": []},
+            {"selection": after["selection"] * 2},
+        ]:
+            with self.assertRaises(ValueError):
+                compare(before, after | change)
+
     def test_codex_requires_successful_read(self):
         item = {
             "type": "command_execution",

@@ -27,6 +27,16 @@ def check_grouping():
     ]
     assert patterns.group("a", rows, set()) != patterns.group("b", rows, set())
     assert not patterns.group("a", rows, {patterns.validate(flow)})
+    for step in ["inspect", "check-status", "execute", "approve"]:
+        alternate = dict(flow, steps=["lint", step, "compile"])
+        mixed = rows[:2] + [(dict(rows[2][0], workflow=alternate), "hash")]
+        proposals = patterns.group("a", mixed, set())
+        if step in {"inspect", "check-status"}:
+            assert len(proposals) == 1 and proposals[0]["variant"] == alternate["steps"]
+            assert not patterns.group("a", mixed, {patterns.validate(alternate)})
+            assert not patterns.group("a", mixed, {patterns.validate(flow)})
+        else:
+            assert not proposals
     for change in [
         {"id": "0"},
         {"source": " 1 "},
