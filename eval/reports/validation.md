@@ -1,0 +1,31 @@
+# Local memory validation
+
+All measurements below use generated notes and isolated profiles. The English embedding model remains the default embedding choice. The scoped runtime remains opt-in.
+
+| Check | Result | Interpretation |
+|---|---|---|
+| Hybrid passage retrieval | 33/36 positives with either scope setting. Foreign markers occurred in 44/48 broad searches and 0/48 repository-scoped searches. | Scoping improved isolation on this fixture. |
+| Multilingual embedding replacement | 33/36 with either model and 0/48 foreign markers in both scoped runs. | The fixture did not establish a recall gain from switching embeddings. |
+| Configuration edits and abstentions | 7/48 correct with broad evidence, 45/48 with scoped evidence and 48/48 with oracle evidence. | A fixed reader produced actual JSON edits in fresh directories. |
+| Temporal retrieval and abstentions | 250/300 with scoped raw notes and 300/300 with the resolver. | A first-value reader received different packets for the same cases. Fifty randomized scope groups use one task template. |
+| Managed writes and deletion | Independent writers, stale checksums, retries, code changes, an interrupted purge marker and dependent recipe deletion passed. | Local operating-system lock and backend checksum checks. |
+| Reviewed global publication | Two repositories contributed independent decisions. Only the reviewed summary was published. Deleting a source also removed the publication. | Tested in a disposable local project. |
+| Offline cross-Ubuntu recovery | Synthetic Markdown and an opaque deletion marker moved from Ubuntu 26.04 to Ubuntu 24.04 in LXD. Rebuilding the text index recovered a valid decision and suppressed an old snapshot. | Runtime dependencies were provisioned from the host because the guest package mirror was unreachable. |
+| Clients | Codex and Copilot listed the generated MCP configurations. Two independent MCP client processes wrote and retrieved decisions across a restart. | Hosted model handoff remains unmeasured without dedicated lab credentials. |
+| Repeated errors in real projects | Unmeasured. | The synthetic fixture does not establish a longitudinal reduction in mistakes. |
+
+The temporal trial used 150 source notes. With no memory the fixed reader scored 50/300 and with oracle evidence it scored 300/300. Each of the 50 scope groups gained one correct answer in six when using temporal resolution instead of scoped raw notes. The broad variant returned evidence from other repositories and scored 1/300.
+
+See the [retrieval](retrieval.md), [task edit](task-edits.md), [embedding comparison](multilingual.md) and [temporal comparison](temporal-comparison.json) reports for inputs, methods and breakdowns.
+
+## Text-mode scaling
+
+The same decision template was queried across different synthetic repositories. Each process opened one backend connection. The runs overlapped on the same host, so latency and memory figures describe that run. Timing includes query processing and the temporal resolver. The experiments used the implementation at d7f1d03.
+
+| Corpus | Correct | p50 | p95 | Cold connection | Text indexing | Peak child RSS | SQLite files |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| [100](heldout-100.json) | 144/144 | 99 ms | 134 ms | 6.3 s | 7.8 s | 292.6 MiB | 1.6 MiB |
+| [1,000](heldout-1000.json) | 300/300 | 88 ms | 512 ms | 6.2 s | 59.8 s | 300.7 MiB | 6.3 MiB |
+| [10,000](heldout-10000.json) | 300/300 | 117 ms | 4346 ms | 5.8 s | 712.0 s | 444.1 MiB | 46.6 MiB |
+
+The 1,000-note run met the one-second p95 target. At 10,000 notes the slowest five percent crossed four seconds. The largest initial response was 376 UTF-8 bytes at each scale.

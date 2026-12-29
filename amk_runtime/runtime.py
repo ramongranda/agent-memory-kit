@@ -254,6 +254,7 @@ class Memory:
         result = subprocess.run(
             [
                 "git",
+                "--no-optional-locks",
                 "-C",
                 str(worktree),
                 "status",
@@ -481,6 +482,8 @@ class Memory:
         return {"status": "empty"}
 
     async def brief(self, task, files=(), budget=1200, valid_at=None, known_at=None):
+        if len(task) > 4096 or SECRET.search(task) or len(files) > 64:
+            raise ValueError("unsupported or sensitive query")
         if not task.strip() or not 128 <= budget <= 1200:
             raise ValueError("nonempty query and budget 128..1200 required")
         historical = valid_at is not None or known_at is not None
