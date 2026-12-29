@@ -29,3 +29,9 @@ The same decision template was queried across different synthetic repositories. 
 | [10,000](heldout-10000.json) | 300/300 | 117 ms | 4346 ms | 5.8 s | 712.0 s | 444.1 MiB | 46.6 MiB |
 
 The 1,000-note run met the one-second p95 target. At 10,000 notes the slowest five percent crossed four seconds. The largest initial response was 376 UTF-8 bytes at each scale.
+
+## Graph and file signal ablations
+
+On twelve two-link fixtures, scoped text alone and one-hop expansion each retrieved 0/12 target passages. Two-hop expansion retrieved 11/12. For the missed query, three similarly named seed notes and the first bridge filled the compact response before the remedy appeared. The graph remains opt-in. In a separate fixture, a query with no matching vocabulary retrieved the decision only when the changed-file signal was enabled. Modifying the anchored file then produced a conflict. See the [signal comparison](signals.json).
+
+Reproduce with `"$(uv tool dir)/basic-memory/bin/python" eval/signals.py --out /tmp/signals.json` after building the debug resolver.

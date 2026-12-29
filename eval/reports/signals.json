@@ -1,0 +1,16 @@
+{
+  "graph_0_of_12": 0,
+  "graph_1_of_12": 0,
+  "graph_2_of_12": 11,
+  "two_hop_misses": {
+    "1": [
+      "seed1.md",
+      "seed10.md",
+      "seed11.md",
+      "bridge1.md"
+    ]
+  },
+  "anchor_False": false,
+  "anchor_True": true,
+  "changed_anchor_status": "conflict"
+}
