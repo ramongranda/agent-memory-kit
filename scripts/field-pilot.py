@@ -82,6 +82,9 @@ def main():
             start=start,
             end=end,
             observations=sum(counts.values()),
+            activity_days=db.execute(
+                "SELECT count(DISTINCT date(observed)) FROM events"
+            ).fetchone()[0],
             counts=counts,
         )
         if args.action == "close":
