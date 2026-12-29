@@ -1,0 +1,21 @@
+name: Field pilot journal
+on:
+  push:
+    paths:
+      - scripts/field-pilot.py
+      - tests/test_field_pilot.py
+      - .github/workflows/field-pilot.yml
+  pull_request:
+    paths:
+      - scripts/field-pilot.py
+      - tests/test_field_pilot.py
+      - .github/workflows/field-pilot.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  journal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/test_field_pilot.py -v
