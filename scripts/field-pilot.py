@@ -17,6 +17,10 @@ CLIENTS = ("codex", "copilot", "other")
 EMPTY_REASONS = ("scope_empty", "no_match", "budget", "unknown")
 
 
+def period_active(now, end, finalized):
+    return not finalized and now < datetime.fromisoformat(end)
+
+
 def initialize(db):
     db.execute(
         "CREATE TABLE IF NOT EXISTS periods (id INTEGER PRIMARY KEY, "
@@ -95,7 +99,7 @@ def main():
             ).fetchall()
             periods = [
                 dict(period=number, start=start, end=end, finalized=bool(finalized),
-                     status="active" if now < datetime.fromisoformat(end) else "closed",
+                     status="active" if period_active(now, end, finalized) else "closed",
                      observations=count)
                 for number, start, end, finalized, count in rows[:args.limit]
             ]
@@ -121,7 +125,7 @@ def main():
         if not period:
             parser.error("unknown observation period")
         period_id, start, end, finalized = period
-        active = now < datetime.fromisoformat(end)
+        active = period_active(now, end, finalized)
         if args.action == "log":
             if not active:
                 parser.error("observation window has ended")

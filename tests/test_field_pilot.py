@@ -223,6 +223,31 @@ class FieldPilotTests(unittest.TestCase):
             )
             db.execute("UPDATE events SET observed='2020-01-02T09:00:00+00:00'")
 
+    def test_finalized_period_stays_closed_after_clock_rollback(self):
+        self.pilot("start")
+        # Close using a future clock, then resume at the machine's actual time.
+        future_close = """
+import datetime, runpy, sys
+class FutureClock(datetime.datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return super().now(tz) + datetime.timedelta(days=8)
+datetime.datetime = FutureClock
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", future_close, SCRIPT, "--repo", self.repo, "close"],
+            env=self.env, capture_output=True, text=True, check=True,
+        )
+        archived = json.loads(result.stdout)
+        self.assertEqual(self.pilot("status"), archived)
+        self.assertEqual(self.pilot("history")["periods"][0]["status"], "closed")
+        self.assertIn("ended", self.pilot("log", "reused", str(uuid.uuid4()), error=True))
+        self.assertEqual(self.pilot("close"), archived)
+        self.assertEqual(self.pilot("next")["period"], 2)
+        self.assertEqual(self.pilot("status", "--period", "1"), archived)
+
     def test_history_before_start_and_page_limits(self):
         self.assertEqual(self.pilot("history"), {"status": "not-started"})
         for limit in ("0", "101"):
