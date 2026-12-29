@@ -1,12 +1,21 @@
 import copy
 import json
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from skill_trials import compare, invoke, observe, run
+from skill_trials import (
+    QuotaExhausted,
+    compare,
+    invoke,
+    observe,
+    opencode_output,
+    outcomes,
+    run,
+)
 
 
 class Trial(unittest.TestCase):
@@ -100,6 +109,52 @@ class Trial(unittest.TestCase):
         self.assertFalse(observe("copilot", events)[0])
         events[1]["data"]["toolCallId"] = "a"
         self.assertEqual(observe("copilot", events)[0], {"amk-guide"})
+
+    def test_quota_interrupts_retries_without_leaking_diagnostics(self):
+        message = "level=ERROR error=AI_APICallError: Free usage limit reached. private-marker"
+        script = f"import sys,time; print({message!r},file=sys.stderr,flush=True); time.sleep(8)"
+
+        def trial(prompt, select):
+            return opencode_output(
+                [sys.executable, "-c", script], None, None, timeout=3
+            )
+
+        result = run("opencode", {}, [], trial)
+        self.assertEqual(
+            result,
+            {
+                "client": "opencode",
+                "status": "unavailable",
+                "reason": "quota_exhausted",
+            },
+        )
+        # The same bytes in model output are ordinary text.
+        self.assertEqual(
+            opencode_output(
+                [sys.executable, "-c", f"print({message!r})"], None, None
+            ).strip(),
+            message,
+        )
+
+    def test_partial_quota_and_timeout_do_not_score(self):
+        def partial(prompt, select):
+            if select:
+                return set(), '["none"]'
+            raise QuotaExhausted
+
+        cases = [("a", "question", "none")]
+        result = run("opencode", {}, cases, partial)
+        self.assertEqual(result["status"], "incomplete")
+        self.assertEqual(result["reason"], "quota_exhausted")
+        with self.assertRaises(ValueError):
+            outcomes(result)
+
+        def timed_out(prompt, select):
+            raise subprocess.TimeoutExpired("private-marker", 90)
+
+        result = run("opencode", {}, cases, timed_out)
+        self.assertEqual(result["reason"], "timeout")
+        self.assertNotIn("private-marker", json.dumps(result))
 
     def test_opencode_ignores_failed_tools(self):
         state = {"status": "error", "input": {"name": "skyvektor-guide"}}

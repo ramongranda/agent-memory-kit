@@ -7,6 +7,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from evaluate_skills import load_cases
@@ -86,6 +87,51 @@ def observe(client, events, expected_model=None, routing=None):
     return loaded, answer
 
 
+class QuotaExhausted(Exception):
+    """Stop a trial before the client retries a provider quota refusal."""
+
+
+def opencode_output(cmd, work, env, timeout=90):
+    # OpenCode retries this error internally without emitting a final JSON event.
+    # Inspect only the diagnostic stream. Never echo it or match model output.
+    def refused(stderr):
+        return any(
+            b"level=ERROR" in line
+            and b"AI_APICallError: Free usage limit reached" in line
+            for line in (stderr or b"").splitlines()
+        )
+
+    deadline = time.monotonic() + timeout
+    with subprocess.Popen(
+        cmd,
+        cwd=work,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ) as process:
+        try:
+            while True:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired("opencode", timeout)
+                try:
+                    output, diagnostics = process.communicate(timeout=min(1, remaining))
+                except subprocess.TimeoutExpired as pending:
+                    if refused(pending.stderr):
+                        raise QuotaExhausted from None
+                    continue
+                if refused(diagnostics):
+                    raise QuotaExhausted
+                if process.returncode:
+                    raise subprocess.CalledProcessError(process.returncode, "opencode")
+                return output.decode()
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+
+
 def invoke(client, prompt, pack, model, select, expected_model=None, routing=None):
     with tempfile.TemporaryDirectory() as work:
         env = os.environ.copy()
@@ -144,7 +190,22 @@ def invoke(client, prompt, pack, model, select, expected_model=None, routing=Non
                 ),
             }
             sync(pack, [home / ".config/opencode/skills"], "install")
-            cmd = ["opencode", "run", "--pure", "--format", "json", "-m", model, prompt]
+            cmd = [
+                "opencode",
+                "run",
+                "--print-logs",
+                "--pure",
+                "--format",
+                "json",
+                "-m",
+                model,
+                prompt,
+            ]
+            output = opencode_output(cmd, work, env)
+            return observe(
+                client,
+                (json.loads(line) for line in output.splitlines() if line.strip()),
+            )
         if model and client in {"codex", "copilot"}:
             cmd[2:2] = ["--model", model]
         result = subprocess.run(
@@ -174,16 +235,24 @@ def run(client, pack, cases, runner):
         + json.dumps([c[1] for c in ordered], ensure_ascii=False)
     )
     scores = []
+    failure = {}
 
     def call(prompt, select):
         try:
             return runner(prompt, select)
-        except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
-            return set(), ""
+        except QuotaExhausted:
+            failure["reason"] = "quota_exhausted"
+        except subprocess.TimeoutExpired:
+            failure["reason"] = "timeout"
+        except (OSError, subprocess.SubprocessError):
+            failure["reason"] = "client_error"
+        except (ValueError, TypeError, KeyError):
+            failure["reason"] = "invalid_response"
+        return set(), ""
 
     loaded, answer = call(prompt, True)
     if not answer:
-        return {"client": client, "status": "unavailable"}
+        return {"client": client, "status": "unavailable", **failure}
     try:
         labels = json.loads(answer.strip().removeprefix("```json").removesuffix("```"))
         if loaded or not isinstance(labels, list) or len(labels) != len(ordered):
@@ -226,6 +295,7 @@ def run(client, pack, cases, runner):
         "status": "complete"
         if len(rows) == len(PROBES) and all(r["response"] for r in rows)
         else "incomplete",
+        **failure,
         "selection": scores,
         "probes": rows,
     }
