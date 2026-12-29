@@ -36,7 +36,7 @@ jobs:
       - name: Check audit logic and reviewed catalogs
         run: |
           python3 tests/test_skill_audit.py
-          python3 scripts/skill_audit.py --skyvektor "$SKYVEKTOR_ROOT"
+          cargo run --quiet --locked -p amk-setup --bin amk-skill-audit -- --skyvektor "$SKYVEKTOR_ROOT"
           cat target/skill-audit/review.md >> "$GITHUB_STEP_SUMMARY"
           git -C "$SKYVEKTOR_ROOT" rev-parse HEAD > target/skill-audit/skyvektor-commit.txt
       - uses: actions/upload-artifact@v4

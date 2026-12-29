@@ -5,7 +5,37 @@ from datetime import date, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from skill_audit import PROBES, audit, render, snapshot, suite_digest
+from skill_trials import PROBES, suite_digest
+import subprocess
+import json
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def native(action, payload):
+    proc = subprocess.run(
+        ["cargo", "run", "--quiet", "--locked", "-p", "amk-setup", "--bin",
+         "amk-skill-audit", "--", "--evaluate", action], cwd=ROOT,
+        input=json.dumps(payload, default=str), capture_output=True, text=True,
+    )
+    if proc.returncode:
+        raise ValueError(proc.stderr)
+    return json.loads(proc.stdout)
+
+
+def snapshot(trial, pack, cases, measured):
+    return native("capture", dict(trial=trial, pack=pack, cases=cases, date=measured))
+
+
+def audit(pack, cases, records, today):
+    report = native("audit", dict(pack=pack, cases=cases, records=records, date=today))
+    report["findings"] = [tuple(row) for row in report["findings"]]
+    return report
+
+
+def render(report):
+    return native("render", report)
+
 
 
 class Audit(unittest.TestCase):

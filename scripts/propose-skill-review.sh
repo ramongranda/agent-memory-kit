@@ -11,8 +11,8 @@ repo=ramongranda/agent-memory-kit
 sky=${SKYVEKTOR_ROOT:-../skyvektor}
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-python3 scripts/skill_audit.py --skyvektor "$sky" --output "$out"
-if ! python3 -c 'import json,sys; sys.exit(not json.load(open(sys.argv[1]))["findings"])' "$out/report.json"; then
+cargo run --quiet --locked -p amk-setup --bin amk-skill-audit -- --skyvektor "$sky" --output "$out"
+if ! grep -q '^- \[ \]' "$out/review.md"; then
   exit 0
 fi
 branch="review/skills-$(sha256sum "$out/review.md" | cut -c1-16)"

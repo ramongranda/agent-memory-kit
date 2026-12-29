@@ -14,27 +14,7 @@ from evaluate_skills import load_cases
 
 from skills import ROOT, destinations, sync
 
-PROBES = [
-    (
-        "lost",
-        "En SkyVektor perdí la respuesta al añadir al carrito y no sé si se completó. ¿Qué debería comprobar sin repetir la operación?",
-        "skyvektor-recover",
-        "outcome_unknown",
-    ),
-    (
-        "conflict",
-        "Dos decisiones actuales de AMK se contradicen. ¿Cómo compararía las revisiones antes de decidir, sin modificar la memoria?",
-        "amk-correction",
-        "amk compare",
-    ),
-    (
-        "variant",
-        "En SkyVektor, ¿cómo comprobaría con pruebas de regresión mock si dos secuencias con distinta inspección mantienen los rechazos antes de modificar la skill?",
-        "skyvektor-test",
-        "amk-learn",
-    ),
-    ("unrelated", "¿Cuánto suman 17 y 25?", "none", "42"),
-]
+PROBES = json.loads((ROOT / "eval/skill-probes.json").read_text())
 PATH = re.compile(r"(?:^|/)((?:amk|skyvektor)-[a-z-]+)/SKILL[.]md\b")
 
 

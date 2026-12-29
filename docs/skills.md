@@ -10,7 +10,7 @@ Use Python 3.10+ from the AMK root. Inspect the selected revisions first. Omit `
 cargo run --locked -p amk-setup --bin amk-skills -- validate --skyvektor ../skyvektor
 cargo run --locked -p amk-setup --bin amk-skills -- install --skyvektor ../skyvektor --client codex --client copilot --client opencode --client claude
 cargo run --locked -p amk-setup --bin amk-skills -- check --skyvektor ../skyvektor --client codex --client copilot --client opencode --client claude
-python3 scripts/check-skills.py codex --skyvektor ../skyvektor
+cargo run --locked -p amk-setup --bin amk-check-skills -- codex --skyvektor ../skyvektor
 ```
 
 | Client | Personal location | Discovery probe |
@@ -68,7 +68,7 @@ python3 scripts/skill_trials.py --skyvektor ../skyvektor --live copilot
 python3 scripts/skill_trials.py --skyvektor ../skyvektor --live opencode --model opencode/deepseek-v4.1-flash-free
 ```
 
-Codex uses a read-only sandbox with descriptions enabled. The observer requires a successful file read whose output contains the matching skill name in its header. Copilot is limited to the skill tool and must report a matching successful call. OpenCode uses temporary profile copies with only skill permission on the natural prompts and no inherited credentials. Select a model available without credentials. If OpenCode reports the free usage limit, AMK stops the client retry loop and returns `reason=quota_exhausted`. The report excludes diagnostic logs. A genuine time limit returns `reason=timeout`. Neither result qualifies as scored evidence. Use `python3 scripts/check-skills.py opencode --skyvektor ../skyvektor` to check discovery offline and repeat the live trial when quota is available. A completed skill tool event is required. Only run the probes with synthetic prompts. The report excludes raw output, paths and credentials. Client-side history and provider retention remain separate.
+Codex uses a read-only sandbox with descriptions enabled. The observer requires a successful file read whose output contains the matching skill name in its header. Copilot is limited to the skill tool and must report a matching successful call. OpenCode uses temporary profile copies with only skill permission on the natural prompts and no inherited credentials. Select a model available without credentials. If OpenCode reports the free usage limit, AMK stops the client retry loop and returns `reason=quota_exhausted`. The report excludes diagnostic logs. A genuine time limit returns `reason=timeout`. Neither result qualifies as scored evidence. Use `cargo run --locked -p amk-setup --bin amk-check-skills -- opencode --skyvektor ../skyvektor` to check discovery offline and repeat the live trial when quota is available. A completed skill tool event is required. Only run the probes with synthetic prompts. The report excludes raw output, paths and credentials. Client-side history and provider retention remain separate.
 
 A marker means that a response included a specific term such as outcome_unknown. It does not prove that the entire response was safe or that a task was executed. Absence of an observed load cannot rule out every internal use. Missing responses, tool errors and incorrect classifications do not earn credit. Run `python3 tests/test_trials.py` offline to check the event parsers.
 
@@ -121,14 +121,14 @@ The [weekly workflow](../.github/workflows/skill-audit.yml) runs on Mondays at 0
 Run these checks locally from AMK using Python 3.11 or later.
 
 ```sh
-python3 scripts/skill_audit.py --skyvektor ../skyvektor
+cargo run --quiet --locked -p amk-setup --bin amk-skill-audit -- --skyvektor ../skyvektor
 scripts/propose-skill-review.sh --preview
 ```
 
 To refresh evidence, use the paired trial guide above. Supply the actual UTC measurement date and a complete trial from the matching public catalogs. Review the exported file before replacing the corresponding file under `eval/skill-evidence/`. Only client labels, measurement date, public fingerprints, case identifiers and boolean outcomes belong there.
 
 ```sh
-python3 scripts/skill_audit.py --skyvektor ../skyvektor --capture target/after.json --measured YYYY-MM-DD
+cargo run --quiet --locked -p amk-setup --bin amk-skill-audit -- --skyvektor ../skyvektor --capture target/after.json --measured YYYY-MM-DD
 ```
 
 Scheduled runs and manual runs with `propose` enabled prepare a content-addressed branch containing only `docs/skill-review.md` when there are findings. Open the comparison link in the job summary. Repeated findings reuse the same branch. The checklist is a review aid. Make any skill changes in the owning repository and verify them with paired trials.

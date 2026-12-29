@@ -1,0 +1,8 @@
+{
+  "missing": "Correct the path or remove the obsolete instruction. Verify the replacement in a clean checkout.",
+  "overlap": "Separate the two triggers. Preserve unique refusal paths and test both routes before considering consolidation.",
+  "marker": "Keep the current trigger. Make the required response explicit and retest the handoff on a fresh profile.",
+  "activation": "Review the activation trigger against competing skills and retest the same prompt.",
+  "miss": "Review the failing case. Clarify the trigger or missing response guidance and rerun the paired trial.",
+  "refresh": "Run a fresh synthetic trial with the current catalog and replace the reviewed evidence."
+}
