@@ -216,6 +216,20 @@ class FieldPilotTests(unittest.TestCase):
         self.assertEqual(report["reuse_directions"]["codex->copilot"], 1)
         self.assertEqual(report["empty_reasons"]["budget"], 1)
 
+    def test_late_retry_reports_original_period(self):
+        self.pilot("start")
+        event = ["log", "reused", str(uuid.uuid4()), "--writer", "codex"]
+        self.pilot(*event)
+        self.expire_period()
+        self.assertEqual(self.pilot(*event), self.pilot("status"))
+        closed = self.pilot("close")
+        self.assertEqual(self.pilot(*event), closed)
+        successor = self.pilot("next")
+        self.assertEqual(self.pilot(*event), closed)
+        self.assertIn("already recorded", self.pilot(*event, "--reader", "other", error=True))
+        self.assertEqual(self.pilot("status"), successor)
+        self.assertEqual(json.loads(self.db.with_name("report.json").read_text()), closed)
+
     def expire_period(self):
         with sqlite3.connect(self.db) as db:
             db.execute(

@@ -118,26 +118,33 @@ def main():
             end = (now + timedelta(days=7)).isoformat()
             cursor = db.execute("INSERT INTO periods(start,end) VALUES(?,?)", (start, end))
             period = (cursor.lastrowid, start, end, 0)
-        if args.action == "status" and args.period is not None:
+        requested_period = args.period if args.action == "status" else None
+        if args.action == "log":
+            event_id = str(args.event_id)
+            reason = None if args.empty_reason == "unknown" else args.empty_reason
+            details = (args.outcome, reason, args.writer, args.reader)
+            previous = db.execute(
+                "SELECT period_id,outcome,empty_reason,writer,reader FROM events WHERE id=?",
+                (event_id,),
+            ).fetchone()
+            if previous:
+                if previous[1:] != details:
+                    parser.error("event already recorded with different event details")
+                requested_period = previous[0]
+        if requested_period is not None:
             period = db.execute(
-                "SELECT id,start,end,finalized FROM periods WHERE id=?", (args.period,)
+                "SELECT id,start,end,finalized FROM periods WHERE id=?", (requested_period,)
             ).fetchone()
         if not period:
             parser.error("unknown observation period")
         period_id, start, end, finalized = period
         active = period_active(now, end, finalized)
-        if args.action == "log":
+        if args.action == "log" and requested_period is None:
             if not active:
                 parser.error("observation window has ended")
-            reason = None if args.empty_reason == "unknown" else args.empty_reason
-            previous = db.execute(
-                "SELECT outcome,period_id,empty_reason,writer,reader FROM events WHERE id=?", (str(args.event_id),)
-            ).fetchone()
-            if previous and previous != (args.outcome, period_id, reason, args.writer, args.reader):
-                parser.error("event already recorded with different event details")
             db.execute(
-                "INSERT OR IGNORE INTO events(id,outcome,observed,period_id,empty_reason,writer,reader) VALUES(?,?,?,?,?,?,?)",
-                (str(args.event_id), args.outcome, now.isoformat(), period_id, reason, args.writer, args.reader),
+                "INSERT INTO events(id,observed,period_id,outcome,empty_reason,writer,reader) VALUES(?,?,?,?,?,?,?)",
+                (event_id, now.isoformat(), period_id, *details),
             )
         counts = dict.fromkeys(OUTCOMES, 0)
         counts.update(
