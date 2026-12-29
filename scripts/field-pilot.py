@@ -13,6 +13,9 @@ from pathlib import Path
 OUTCOMES = ("reused", "repeated-correction", "obsolete", "no-match")
 
 
+EMPTY_REASONS = ("scope_empty", "no_match", "budget", "unknown")
+
+
 def initialize(db):
     db.execute(
         "CREATE TABLE IF NOT EXISTS periods (id INTEGER PRIMARY KEY, "
@@ -26,6 +29,8 @@ def initialize(db):
         db.execute("INSERT INTO periods(id,start,end) SELECT id,start,end FROM window")
         db.execute("ALTER TABLE events ADD COLUMN period_id INTEGER NOT NULL DEFAULT 1")
         db.execute("DROP TABLE window")
+    if "empty_reason" not in {row[1] for row in db.execute("PRAGMA table_info(events)")}:
+        db.execute("ALTER TABLE events ADD COLUMN empty_reason TEXT")
     db.execute("CREATE INDEX IF NOT EXISTS events_by_period ON events(period_id)")
 
 
@@ -39,7 +44,10 @@ def main():
     event = commands.add_parser("log")
     event.add_argument("outcome", choices=OUTCOMES)
     event.add_argument("event_id", type=uuid.UUID)
+    event.add_argument("--empty-reason", choices=EMPTY_REASONS)
     args = parser.parse_args()
+    if args.action == "log" and args.empty_reason is not None and args.outcome != "no-match":
+        parser.error("--empty-reason applies only to no-match")
     root = subprocess.check_output(
         [
             "git",
@@ -89,19 +97,26 @@ def main():
         if args.action == "log":
             if not active:
                 parser.error("observation window has ended")
+            reason = None if args.empty_reason == "unknown" else args.empty_reason
             previous = db.execute(
-                "SELECT outcome,period_id FROM events WHERE id=?", (str(args.event_id),)
+                "SELECT outcome,period_id,empty_reason FROM events WHERE id=?", (str(args.event_id),)
             ).fetchone()
-            if previous and previous != (args.outcome, period_id):
-                parser.error("event already recorded with another outcome or period")
+            if previous and previous != (args.outcome, period_id, reason):
+                parser.error("event already recorded with another outcome, period or reason")
             db.execute(
-                "INSERT OR IGNORE INTO events(id,outcome,observed,period_id) VALUES(?,?,?,?)",
-                (str(args.event_id), args.outcome, now.isoformat(), period_id),
+                "INSERT OR IGNORE INTO events(id,outcome,observed,period_id,empty_reason) VALUES(?,?,?,?,?)",
+                (str(args.event_id), args.outcome, now.isoformat(), period_id, reason),
             )
         counts = dict.fromkeys(OUTCOMES, 0)
         counts.update(
             db.execute("SELECT outcome,count(*) FROM events WHERE period_id=? GROUP BY outcome", (period_id,))
         )
+        empty_reasons = dict.fromkeys(EMPTY_REASONS, 0)
+        empty_reasons.update(db.execute(
+            "SELECT COALESCE(empty_reason, 'unknown'), count(*) FROM events "
+            "WHERE period_id=? AND outcome='no-match' GROUP BY empty_reason",
+            (period_id,),
+        ))
         report = dict(
             period=period_id,
             status="active" if active else "closed",
@@ -112,6 +127,7 @@ def main():
                 "SELECT count(DISTINCT date(observed)) FROM events WHERE period_id=?", (period_id,)
             ).fetchone()[0],
             counts=counts,
+            empty_reasons=empty_reasons,
         )
         if args.action == "close":
             if active:
