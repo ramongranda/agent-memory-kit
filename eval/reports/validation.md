@@ -54,3 +54,21 @@ On the same seeded 10,000-note corpus, the bounded historical-scope check preser
 A separate probe issued six alternating hit/miss requests to a real Basic Memory 1.1.0 server on an indexed copy of the synthetic vault. It measured scoped ranking and the project index-readiness check inside the server. On a miss, the latter observes the project's files. The phase timings and the aggregate comparison are in the [negative-search report](negative-search.json). Reproduce both stages with `eval/heldout.py --notes 10000 --profile --backend-trace --out out/trace.json` using the Basic Memory environment.
 
 The broker test uses a throwaway GNOME keyring in two private D-Bus sessions. It checks hidden enrollment, rotation, retrieval after restarting the service, handoff through a private pipe, rejection of arbitrary operations and removal. Both scoped MCP profiles exposed the access check and only the explicitly opted-in profile registered execution. These tests use synthetic credentials. A live broker-backed pass requires two enrolled provider credentials. Native browser-authenticated profiles were verified separately.
+
+## Same-index latency and field observation
+
+The installed `amk web-handoff` command passed Codex → Copilot and Copilot → Codex with the pilot's browser-authenticated profiles. Each direction used an unpredictable synthetic value, a disposable vault and observed MCP tool calls.
+
+During development of the latency report, Codex recorded the analysis decision in the real repository scope. Copilot retrieved it through `amk_brief` and wrote the analysis script. The reviewed implementation preserves the specified family sampling unit, seed, replicate count, quantile definition and order split. An independent calculation using Python's `statistics.quantiles` checked the reported difference, paired median and confidence interval. The local field journal records one verified reuse for this engineering task. The synthetic handoffs and timing cases contribute zero field events.
+
+Both retrieval versions used the same Basic Memory process, index and Rust resolver. The fixture contains 10,000 notes, 50 scope groups and 300 queries. Each version ran once per query, yielding 600 timed calls. Each order occurred equally often in every world and timeline cut. Both versions matched the oracle and returned identical packets on every query. [Raw timing pairs and source revisions](paired-latency.json)
+
+| Queries | Count | Baseline p95 | Current p95 |
+|---|---:|---:|---:|
+| All | 300 | 4,276.4 ms | 122.9 ms |
+| Answerable | 250 | 135.1 ms | 124.6 ms |
+| Empty | 50 | 4,390.4 ms | 10.3 ms |
+
+For answerable queries the difference in p95 (current minus baseline) was −10.5 ms. The two-sided 95% family-bootstrap interval was −67.9 to +7.0 ms across 2,000 replicates. The median of individual paired differences was +1.24 ms. With the baseline first, the p95 difference was −9.8 ms across 125 queries. With the current runtime first, it was +1.1 ms across 125 queries. These trials do not reproduce the earlier increase from 114 to 255 ms or establish a consistent speedup on answerable queries. Keep the negative-search shortcut for the verified reduction in empty-query latency. This comparison covers one host and one temporal query template.
+
+To regenerate the table and interval from the saved data, run `python3 eval/report_paired.py eval/reports/paired-latency.json`. To repeat the entire benchmark, use the [same-index evaluation commands](../../docs/scoped-memory.md#alternating-order-latency-comparison).

@@ -156,6 +156,8 @@ mkdir -p out
 "$(uv tool dir)/basic-memory/bin/python" eval/heldout.py --notes 10000 --profile --backend-trace --out out/trace.json
 ```
 
+A follow-up ran both revisions on the same open index and alternated their execution order. On 250 answerable queries, p95 was 135.1 ms for the baseline and 124.6 ms for the current runtime. The family-bootstrap interval for the difference crossed zero. On 50 empty queries it fell from 4,390.4 to 10.3 ms. Both versions returned identical packets on all 300 cases. [Paired measurement and field observation](eval/reports/validation.md#same-index-latency-and-field-observation)
+
 The isolated credential test uses two private D-Bus sessions and a throwaway GNOME keyring. Run `cargo build --locked -p amk-credentials && python3 eval/credential-keyring.py` on a machine with `dbus-run-session` and `gnome-keyring-daemon`. It verifies rotation, persistence across a service restart and delivery through the private pipe using synthetic credentials. A broker-backed hosted handoff requires successful enrollment. The browser-backed command uses the two authenticated client profiles. [Measured search and broker results](eval/reports/validation.md#scoped-negative-search-shortcut)
 
 ## Client support
