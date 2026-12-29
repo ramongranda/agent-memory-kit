@@ -106,6 +106,15 @@ async def dispatch(mem, command, args):
     key = args["key"]
     async with mem.session() as call:
         rows, checksum = await mem.read(call, key)
+        if command == "timeline":
+            start, end = args.get("start"), args.get("end")
+            if not isinstance(start, str) or not isinstance(end, str):
+                raise ValueError("timeline requires start and end timestamps")
+            known_at = args.get("known_at") or now()
+            result = mem.resolve(rows, key, start, known_at, range_end=end)
+            return dict(
+                status="ok", key=key, checksum=checksum, known_at=known_at, **result
+            )
         if command == "compare" and not rows:
             return {"status": "stale"}
         if not rows:
@@ -263,6 +272,13 @@ def serve(mem, allow_hosted_handoff=False):
         )
 
     @server.tool(annotations={"readOnlyHint": True})
+    async def amk_timeline(key: str, start: str, end: str, known_at: str | None = None):
+        """Read a decision's recorded schedule for [start, end) using timezone-aware timestamps."""
+        return await dispatch(
+            mem, "timeline", dict(key=key, start=start, end=end, known_at=known_at)
+        )
+
+    @server.tool(annotations={"readOnlyHint": True})
     async def amk_compare(key: str, revisions: list[str], checksum: str):
         """Compare two cited revisions as evidence. Neither revision is selected or applied."""
         return await dispatch(
@@ -384,6 +400,7 @@ def main():
         "review",
         "expand",
         "compare",
+        "timeline",
         "resolve-conflict",
         "forget",
         "propose",

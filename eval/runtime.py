@@ -336,3 +336,20 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
             == expected
         )
     print("PASS scheduled resolution, stale comparison and subsequent plan")
+
+    schedule = cli(
+        "timeline",
+        {
+            "key": "schedule",
+            "start": "2099-01-01T00:00:00Z",
+            "end": "2099-01-10T00:00:00Z",
+        },
+    )
+    assert [segment["revision"] for segment in schedule["segments"]] == [
+        corrected["revision"],
+        result["revision"],
+        later["revision"],
+    ]
+    assert schedule["checksum"] == result["checksum"]
+    assert schedule["segments"][1]["start"] == boundary
+    print("PASS single-query schedule including nanosecond boundary")

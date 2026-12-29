@@ -155,7 +155,16 @@ class Memory:
             raise ValueError("unrecognized note format")
         return records, note["checksum"]
 
-    def resolve(self, records, key, valid_at, known_at, *, include_next_start=False):
+    def resolve(
+        self,
+        records,
+        key,
+        valid_at,
+        known_at,
+        *,
+        include_next_start=False,
+        range_end=None,
+    ):
         req = dict(
             scope=self.scope,
             key=key,
@@ -165,8 +174,10 @@ class Memory:
         )
         if include_next_start:
             req["include_next_start"] = True
+        if range_end is not None:
+            req["range_end"] = range_end
         proc = subprocess.run(
-            [self.p["resolver"], "resolve"],
+            [self.p["resolver"], "timeline" if range_end is not None else "resolve"],
             input=encode(req),
             text=True,
             capture_output=True,

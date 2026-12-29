@@ -2,7 +2,7 @@
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 type Instant = DateTime<Utc>;
 
@@ -15,6 +15,7 @@ struct Request {
     revisions: Vec<Revision>,
     #[serde(default)]
     include_next_start: bool,
+    range_end: Option<Instant>,
 }
 
 #[derive(Deserialize)]
@@ -31,7 +32,9 @@ struct Revision {
     supersedes: Vec<String>,
 }
 
-fn resolve(request: Request) -> Result<Value, &'static str> {
+type History<'a> = HashMap<&'a str, &'a Revision>;
+
+fn history(request: &Request) -> Result<History<'_>, &'static str> {
     let mut history = HashMap::new();
     for rev in &request.revisions {
         if rev.scope != request.scope
@@ -57,13 +60,14 @@ fn resolve(request: Request) -> Result<Value, &'static str> {
             }
         }
     }
+    Ok(history)
+}
+
+fn state_at(history: &History, at: Instant) -> Value {
     let active: Vec<_> = history
         .values()
         .copied()
-        .filter(|rev| {
-            rev.valid_from <= request.valid_at
-                && rev.valid_to.is_none_or(|end| request.valid_at < end)
-        })
+        .filter(|rev| rev.valid_from <= at && rev.valid_to.is_none_or(|end| at < end))
         .collect();
     let mut removed = HashSet::new();
     let mut ancestors: Vec<_> = active.iter().flat_map(|rev| &rev.supersedes).collect();
@@ -77,13 +81,60 @@ fn resolve(request: Request) -> Result<Value, &'static str> {
         .filter(|r| !removed.contains(r.id.as_str()))
         .collect();
     applicable.sort_by_key(|r| &r.id);
-    let mut result = match applicable.as_slice() {
+    match applicable.as_slice() {
         [] => json!({"status":"empty"}),
         [r] => json!({"status":"ok","text":r.text,"source":r.source,"revision":r.id}),
         branches => {
             json!({"status":"conflict","revisions":branches.iter().map(|r| &r.id).collect::<Vec<_>>()})
         }
-    };
+    }
+}
+
+fn timeline(history: &History, start: Instant, end: Instant) -> Result<Value, &'static str> {
+    if end <= start {
+        return Err("end must follow start");
+    }
+    let mut boundaries = BTreeSet::from([start, end]);
+    for revision in history.values() {
+        for instant in [Some(revision.valid_from), revision.valid_to]
+            .into_iter()
+            .flatten()
+        {
+            if start < instant && instant < end {
+                boundaries.insert(instant);
+            }
+        }
+    }
+    let mut segments: Vec<Value> = Vec::new();
+    let mut previous = Value::Null;
+    let points: Vec<_> = boundaries.into_iter().collect();
+    for pair in points.windows(2) {
+        let state = state_at(history, pair[0]);
+        if let Some(last) = segments.last_mut() {
+            if previous == state {
+                last["end"] = json!(pair[1]);
+                continue;
+            }
+        }
+        previous = state.clone();
+        let mut segment = state;
+        segment["start"] = json!(pair[0]);
+        segment["end"] = json!(pair[1]);
+        segments.push(segment);
+    }
+    Ok(json!({"segments": segments}))
+}
+
+fn resolve(request: &Request, range: bool) -> Result<Value, &'static str> {
+    let history = history(request)?;
+    if range {
+        return timeline(
+            &history,
+            request.valid_at,
+            request.range_end.ok_or("end required")?,
+        );
+    }
+    let mut result = state_at(&history, request.valid_at);
     if request.include_next_start {
         let next = history
             .values()
@@ -96,10 +147,11 @@ fn resolve(request: Request) -> Result<Value, &'static str> {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    if std::env::args().skip(1).collect::<Vec<_>>() != ["resolve"] {
-        return Err("usage: amk resolve < request.json".into());
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    if args != ["resolve"] && args != ["timeline"] {
+        return Err("usage: amk {resolve|timeline} < request.json".into());
     }
     let request = serde_json::from_reader(std::io::stdin().lock())?;
-    println!("{}", resolve(request)?);
+    println!("{}", resolve(&request, args == ["timeline"])?);
     Ok(())
 }

@@ -48,3 +48,24 @@ answer = json.loads(subprocess.check_output([ROOT / "target/debug/amk", "resolve
 assert answer == dict(status="ok", text=first["text"], source=first["source"],
                       revision="r1", next_start=instant(12)), answer
 print(f"{len(cases)} temporal regression cases and scoped schedule boundary passed")
+
+
+# Endpoints are exclusive, hidden revisions create no boundaries, and a
+# superseded parent's expiry must not split an otherwise unchanged segment.
+old = dict(first, valid_to=instant(5))
+new = dict(replacement, valid_from=instant(3), valid_to=instant(8))
+rival = dict(branch, valid_from=instant(6), valid_to=instant(7))
+def timeline(rows, known):
+    req = dict(scope="atlas", key="header", revisions=rows, valid_at=instant(1),
+               range_end=instant(10), known_at=instant(known))
+    return json.loads(subprocess.check_output([ROOT / "target/debug/amk", "timeline"],
+                      input=json.dumps(req), text=True))["segments"]
+
+segments = timeline([old, new, rival, foreign], 9)
+assert [(s["start"],s["end"],s["status"]) for s in segments] == [
+    (instant(a), instant(b), state) for a,b,state in
+    [(1,3,"ok"), (3,6,"ok"), (6,7,"conflict"), (7,8,"ok"), (8,10,"empty")]]
+assert segments[2]["revisions"] == ["r2","r3"]
+assert [s["revision"] for s in segments if s["status"]=="ok"] == ["r1","r2","r2"]
+assert [s["end"] for s in timeline([old,new,rival], 7)] == [instant(5),instant(10)]
+print("PASS timeline gaps, conflicts, known-at filtering and coalescing")

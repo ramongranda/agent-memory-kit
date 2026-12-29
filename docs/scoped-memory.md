@@ -43,6 +43,14 @@ amk regressions
 
 Use a new UUID and the last checksum in `base` for a correction. For a retroactive change, specify `effective` with an ISO timestamp and timezone. Read a historical decision with independent `valid_at` and `known_at`. An outdated base produces `conflict`. Even with the current checksum, an ordinary correction to a key with competing active revisions returns `conflict`, the revision IDs and the checksum. The history stays intact for comparison and explicit resolution. An ordinary correction checks both the current instant and its effective date against the history known at write time. It replaces only the revision applicable on its effective date. If another revision is already scheduled, the correction ends at that next start (or earlier if its handoff expires). Previously stored revisions keep their original intervals. On a conflict, CLI and MCP briefs retain the `conflicts` list of decision keys. When the byte budget permits, `conflict_details` maps each reported key to a reason: `changed_files` lists the affected repository-relative paths in `files`, and `competing_revisions` lists the applicable revision IDs in `revisions`. Review the files or compare the revisions before reusing the decision. A small budget can omit a whole detail entry; retry a focused query with the default budget. A handoff expires after 14 days. The compact response is limited using UTF-8 bytes as a conservative context budget. It can contain fewer than five passages. Native decisions support expansion by key, revision and checksum. Older Markdown notes return a passage and reference for expansion.
 
+Use `amk timeline` or the read-only MCP tool `amk_timeline` to discover changes without guessing their dates. Supply the decision key and a half-open interval with timezone-aware timestamps. Optional `known_at` reconstructs what the agent could have known at a particular instant (default: query time).
+
+```bash
+printf '%s\n' '{"key":"export-format","start":"2027-01-01T00:00:00Z","end":"2027-02-01T00:00:00Z"}' | amk timeline
+```
+
+The segments cover the entire interval, including gaps after expiry. Each has an inclusive `start`, exclusive `end`, and a status: `ok` includes the revision ID, text and source; `conflict` lists the competing IDs; `empty` means no applicable revision. Use the returned key and checksum for follow-up comparisons. The timeline describes recorded validity; use a brief to check current file anchors before applying a decision.
+
 To compare competing revisions, copy the key, two IDs and the checksum from the same brief. Both CLI and MCP return the revisions in request order, including their text, reason, source, recording time and validity interval. A null `valid_to` means the revision has no scheduled end. A successful comparison reads historical evidence without choosing a winner. If the note changes, request a new brief before comparing again.
 
 ```bash
