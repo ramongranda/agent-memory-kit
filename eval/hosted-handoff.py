@@ -110,11 +110,10 @@ def main():
         proxy = home / "proxy"
         proxy.mkdir()
         (proxy / "launcher").write_text(shutil.which("amk"))
-        shutil.copyfile(Path(__file__).with_name("trace-mcp.py"), proxy / "trace.py")
-        (proxy / "amk").write_text(
-            '#!/bin/sh\nexec python3 "$(dirname "$0")/trace.py" "$@"\n'
-        )
-        (proxy / "amk").chmod(0o700)
+        tracer = Path(__file__).with_name("amk-trace")
+        if not tracer.is_file():
+            tracer = Path(shutil.which("amk")).resolve().with_name("amk-trace")
+        shutil.copy2(tracer, proxy / "amk")
         real_path = env["PATH"]
         env["PATH"] = str(proxy) + ":" + real_path
         profiles = json.loads(

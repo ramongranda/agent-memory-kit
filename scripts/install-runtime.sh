@@ -11,7 +11,8 @@ install -m 755 "$repo_dir/target/release/amk" "$runtime_dir/amk-resolve"
 install -m 755 "$repo_dir/target/release/amk-pilot" "$runtime_dir/"
 install -m 644 "$repo_dir"/amk_runtime/*.py "$runtime_dir/"
 install -m 755 "$repo_dir/target/release/amk-credentials" "$runtime_dir/amk-credentials"
-install -m 644 "$repo_dir/eval/hosted-handoff.py" "$repo_dir/eval/trace-mcp.py" "$runtime_dir/"
+install -m 755 "$repo_dir/target/release/amk-trace" "$runtime_dir/"
+install -m 644 "$repo_dir/eval/hosted-handoff.py" "$runtime_dir/"
 printf '%s\n' "$python_bin" > "$runtime_dir/backend-interpreter"
 install -m 755 "$repo_dir/target/release/amk" "$runtime_dir/amk"
 launcher="$HOME/.local/bin/amk"
@@ -43,3 +44,5 @@ for program in codex copilot node basic-memory git; do
     fi
 done
 printf '%s\n' "${client_path}$HOME/.local/bin:/usr/bin:/bin" > "$runtime_dir/handoff-path"
+# Retire the installer-owned Python executables superseded by native binaries.
+rm -f -- "$runtime_dir/trace-mcp.py" "$runtime_dir/field-pilot.py"
