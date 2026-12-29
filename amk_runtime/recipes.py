@@ -24,7 +24,7 @@ async def propose(mem, name, keys, counterexample):
             "provide two to five independent keys and a short counterexample"
         )
     path = filename(mem, name)
-    async with mem.session() as call:
+    async with mem.writer(), mem.session() as call:
         evidence = []
         sources = set()
         stamp = now()

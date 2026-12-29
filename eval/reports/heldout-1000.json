@@ -1,0 +1,17 @@
+{
+  "seed": 9071,
+  "notes": 1000,
+  "scope_families": 50,
+  "complete_families": 50,
+  "cases": 300,
+  "correct": 300,
+  "mode": "text",
+  "cold_seconds": 6.23,
+  "index_seconds": 59.81,
+  "p50_ms": 88.1,
+  "p95_ms": 512.0,
+  "max_response_bytes": 376,
+  "peak_child_kib": 307896,
+  "index_bytes": 6656000,
+  "reader": "deterministic exact-match verifier"
+}

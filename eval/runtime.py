@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     assert cli("recipe", dict(name="export-fix"))["status"] == "review"
     source = cli("review", dict(key="mcp-fix"))
     cli("forget", dict(key="mcp-fix", checksum=source["checksum"], apply=True))
-    assert cli("recipe", dict(name="export-fix"))["status"] == "stale"
+    assert cli("recipe", dict(name="export-fix"))["status"] == "empty"
     print(
         "PASS isolated scoped recording, recall, retries, corrections, stale expansion and deletion"
     )

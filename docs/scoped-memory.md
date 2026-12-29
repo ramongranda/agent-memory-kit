@@ -66,3 +66,15 @@ The retrieval fixture uses temporary storage and copies provisioned model weight
 ## Removal
 
 Launch the clients with their previous profiles. The optional components are the generated profile directory, the `~/.local/bin/amk` launcher and `runtime/` under the installer root. Their removal leaves Basic Memory notes intact. Bindings and deletion markers live under `$XDG_CONFIG_HOME/agent-memory-kit/` or `~/.config/agent-memory-kit/`. Keep markers together with the corresponding vault backup.
+
+## Scope and timeline load test
+
+Build the debug resolver with `cargo build --locked`. From the checkout, run the following command using the Python interpreter in the Basic Memory tool environment.
+
+```bash
+"$(uv tool dir)/basic-memory/bin/python" eval/heldout.py --notes 1000 --out /tmp/heldout.json
+```
+
+The seeded fixture assigns unrelated identifiers to independent repositories. It queries four worlds per group, including an empty world and a retroactive change viewed at three different points in time. The verifier checks the exact answer or abstention. The groups share one task template. Peak child RSS includes indexing, and query percentiles include the first query after opening the connection. Recorded measurements are in [the reports directory](../eval/reports/).
+
+A forget preview reports the number of dependent recipes. Applying it removes those recipe manifests and the source. A retry can finish an interrupted deletion with the original source checksum. Copies exported to other systems have their own retention policies.

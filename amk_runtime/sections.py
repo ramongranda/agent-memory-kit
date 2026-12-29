@@ -19,7 +19,9 @@ def sections(content):
         line = lines[i] if i < len(lines) else ""
         heading = re.match(r"^#{1,6}\s+(.+)$", line) if not fenced else None
         if heading or i == len(lines):
-            body = "\n".join(lines[first:i]).strip()
+            while first < i and not lines[first].strip():
+                first += 1
+            body = "\n".join(lines[first:i]).rstrip()
             if body:
                 yield title, first + 1, body
             if heading:
@@ -29,7 +31,7 @@ def sections(content):
             fenced = not fenced
 
 
-def passage(note, query):
+def passage(note, query, require_overlap=False):
     words = {w.casefold() for w in re.findall(r"\w+", query) if len(w) > 2}
     best = None
     for heading, start, body in sections(note):
@@ -43,7 +45,7 @@ def passage(note, query):
                     score,
                     dict(section=heading, line=start + offset, text=line[:340]),
                 )
-    return best[1] if best else None
+    return best[1] if best and (best[0] or not require_overlap) else None
 
 
 def reference(path):

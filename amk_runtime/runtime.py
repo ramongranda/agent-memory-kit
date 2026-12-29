@@ -14,7 +14,7 @@ from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
-from sections import neighbours, passage, reference
+from sections import neighbours, passage, reference, sections
 
 SECRET = re.compile(
     r"-----BEGIN .*PRIVATE KEY|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|\b(?:gh[pousr]_|github_pat_|sk-)[\w-]{16,}|(?:password|api[_-]?key|token)\s*[:=]\s*\S+",
@@ -139,7 +139,15 @@ class Memory:
         if self.purge_marker(key).exists() or not self.checked(path).is_file():
             return [], None
         note = await call("bm_read", identifier=path)
-        records = [json.loads(m) for m in BLOCK.findall(note["content"])]
+        content = note["content"]
+        if SECRET.search(content):
+            raise ValueError("sensitive source excluded")
+        records = [json.loads(m) for m in BLOCK.findall(content)]
+        for row in records:
+            if "anchors" in row:
+                visible = f"## {row['id']}\n{row['text']}\n\n{row['reason']}\n\n<!-- amk:revision -->"
+                if visible not in content:
+                    raise ValueError("edited revision needs review")
         if not records or any(
             r["scope"] != self.scope or r["key"] != key for r in records
         ):
@@ -194,13 +202,33 @@ class Memory:
             note = await call("bm_read", identifier=path)
             if note["checksum"] != checksum:
                 return {"status": "stale", "checksum": note["checksum"]}
+            dependents = []
+            folder = self.checked(self.root + "/Recipes/index.md").parent
+            for entry in sorted(folder.glob("*.md")):
+                identifier = entry.relative_to(self.vault).as_posix()
+                self.checked(identifier)
+                recipe = await call("bm_read", identifier=identifier)
+                match = re.search(
+                    r"^<!-- amk:recipe -->\n```json\n([^\n]+)\n```$",
+                    recipe["content"],
+                    re.M,
+                )
+                if match and any(
+                    e["key"] == key for e in json.loads(match[1])["evidence"]
+                ):
+                    dependents.append((identifier, recipe["checksum"]))
             if not apply:
                 return {
                     "status": "preview",
                     "revisions": len(BLOCK.findall(note["content"])),
+                    "dependent_recipes": len(dependents),
                     "checksum": checksum,
                 }
             marker.touch(mode=0o600)
+            for identifier, version in dependents:
+                await call(
+                    "bm_delete", identifier=identifier, expected_checksum=version
+                )
             await call("bm_delete", identifier=path, expected_checksum=checksum)
             return {"status": "deleted"}
 
@@ -364,17 +392,33 @@ class Memory:
     async def expand_note(self, ref, checksum):
         async with self.session() as call:
             for path in self.legacy_paths():
-                if reference(path) != ref:
+                base, _, suffix = ref.partition("@")
+                if reference(path) != base:
                     continue
                 note = await call("bm_read", identifier=path)
                 if note["checksum"] != checksum or "<!-- amk:" in note["content"]:
                     return {"status": "stale"}
                 if SECRET.search(note["content"]):
                     return {"status": "rejected"}
+                content = note["content"]
+                if suffix:
+                    if not suffix.isdecimal():
+                        return {"status": "empty"}
+                    line = int(suffix)
+                    content = next(
+                        (
+                            body
+                            for _, start, body in sections(content)
+                            if start <= line < start + len(body.splitlines())
+                        ),
+                        "",
+                    )
+                    if not content:
+                        return {"status": "empty"}
                 return {
                     "status": "ok",
                     "path": path,
-                    "content": note["content"][:2400],
+                    "content": content[:2400],
                     "checksum": checksum,
                 }
         return {"status": "empty"}
@@ -428,7 +472,9 @@ class Memory:
                     ranks.pop(Path(path).stem, None)
                 if SECRET.search(body) or historical:
                     continue
-                selected = passage(body, task)
+                selected = passage(
+                    body, task, require_overlap=path.startswith("Global/")
+                )
                 if selected:
                     legacy_items.append(
                         (
@@ -436,7 +482,7 @@ class Memory:
                             dict(
                                 **selected,
                                 path=path,
-                                ref=reference(path),
+                                ref=f"{reference(path)}@{selected['line']}",
                                 checksum=raw["checksum"],
                                 kind="legacy",
                             ),
@@ -460,8 +506,13 @@ class Memory:
             for key in sorted(candidates):
                 if not KEY.fullmatch(key):
                     continue
-                rows, checksum = await self.read(call, key)
-                resolved = self.resolve(rows, key, valid_at, known_at)
+                try:
+                    rows, checksum = await self.read(call, key)
+                    resolved = self.resolve(rows, key, valid_at, known_at)
+                except (KeyError, TypeError, ValueError):
+                    if "invalid-source" not in degraded:
+                        degraded.append("invalid-source")
+                    continue
                 if resolved["status"] == "conflict" and key in ranks:
                     conflicts.append(key)
                 if resolved["status"] != "ok":
