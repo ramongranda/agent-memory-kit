@@ -132,7 +132,7 @@ async def dispatch(mem, command, args):
     raise ValueError("unknown command")
 
 
-def serve(mem):
+def serve(mem, allow_hosted_handoff=False):
     from fastmcp import FastMCP
 
     @asynccontextmanager
@@ -145,6 +145,64 @@ def serve(mem):
                 mem.active_session = None
 
     server = FastMCP("Agent Memory Kit", lifespan=lifespan)
+
+    broker = Path(__file__).with_name("amk-credentials")
+
+    @server.tool
+    async def amk_request_access(operation: str):
+        """Check whether the local hosted-handoff operation is enrolled. Never send credentials in this request."""
+        if operation != "hosted-handoff":
+            return {"status": "unsupported"}
+        if not broker.is_file():
+            return {"status": "broker_unavailable"}
+        proc = await asyncio.create_subprocess_exec(
+            str(broker),
+            "status",
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        output, _ = await proc.communicate()
+        if proc.returncode:
+            return {
+                "status": "keyring_unavailable",
+                "action": "Check or unlock the desktop keyring.",
+            }
+        providers = dict(line.split(": ", 1) for line in output.decode().splitlines())
+        missing = [p for p in ("openai", "copilot") if providers.get(p) == "missing"]
+        if missing:
+            return {
+                "status": "enrollment_required",
+                "commands": ["amk credentials enroll " + p for p in missing],
+            }
+        if any(providers.get(p) != "configured" for p in ("openai", "copilot")):
+            return {"status": "keyring_locked"}
+        return {"status": "ready", "mcp_execution_enabled": allow_hosted_handoff}
+
+    if allow_hosted_handoff:
+
+        @server.tool
+        async def amk_run_hosted_handoff():
+            """Run the approved two-client synthetic handoff using the local credential broker."""
+            proc = await asyncio.create_subprocess_exec(
+                str(broker),
+                "run",
+                "hosted-handoff",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            output, _ = await proc.communicate()
+            lines = output.decode().splitlines()
+            passed = [
+                direction
+                for direction in ("codex to copilot", "copilot to codex")
+                if "pass: " + direction in lines
+            ]
+            return {
+                "status": "pass"
+                if proc.returncode == 0 and len(passed) == 2
+                else "incomplete",
+                "passed": passed,
+            }
 
     @server.tool
     async def amk_brief(
@@ -214,6 +272,10 @@ def main():
     parser = argparse.ArgumentParser(prog="amk")
     parser.add_argument("--repo", default=".")
     sub = parser.add_subparsers(dest="command", required=True)
+    credentials = sub.add_parser(
+        "credentials", help="manage workstation credentials and approved operations"
+    )
+    credentials.add_argument("arguments", nargs=argparse.REMAINDER)
     bind_parser = sub.add_parser("bind")
     bind_parser.add_argument("--project", default="global")
     bind_parser.add_argument("--scope")
@@ -230,11 +292,13 @@ def main():
     pub.add_argument("draft")
     client = sub.add_parser("client-profile")
     client.add_argument("directory")
+    client.add_argument("--allow-hosted-handoff", action="store_true")
+    mcp = sub.add_parser("mcp")
+    mcp.add_argument("--allow-hosted-handoff", action="store_true")
     for action in (
         "regressions",
         "inventory",
         "inspect",
-        "mcp",
         "doctor",
         "record",
         "brief",
@@ -246,6 +310,9 @@ def main():
     ):
         sub.add_parser(action)
     args = parser.parse_args()
+    if args.command == "credentials":
+        binary = Path(__file__).with_name("amk-credentials")
+        os.execv(binary, [str(binary), *args.arguments])
     root = git_root(args.repo)
     if args.command == "bind":
         print(encode(bind(args, root)))
@@ -264,7 +331,11 @@ def main():
         print(
             encode(
                 client_profile(
-                    profile, args.directory, Path(launcher), Path(args.repo).resolve()
+                    profile,
+                    args.directory,
+                    Path(launcher),
+                    Path(args.repo).resolve(),
+                    args.allow_hosted_handoff,
                 )
             )
         )
@@ -290,7 +361,7 @@ def main():
     elif args.command == "inventory":
         print(encode(inventory(mem)))
     elif args.command == "mcp":
-        serve(mem)
+        serve(mem, args.allow_hosted_handoff)
     else:
         payload = (
             {} if args.command in {"doctor", "regressions"} else json.load(sys.stdin)

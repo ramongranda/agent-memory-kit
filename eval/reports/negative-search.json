@@ -1,0 +1,104 @@
+{
+  "comparison": {
+    "baseline": {
+      "seed": 9071,
+      "notes": 10000,
+      "cases": 300,
+      "correct": 300,
+      "all_scopes": 50,
+      "p50_ms": 109.1,
+      "p95_ms": 4298.1,
+      "answerable_p95_ms": 113.7,
+      "empty_p95_ms": 4424.0,
+      "empty_queries": 50,
+      "empty_backend_searches": 50
+    },
+    "optimized": {
+      "seed": 9071,
+      "notes": 10000,
+      "cases": 300,
+      "correct": 300,
+      "all_scopes": 50,
+      "p50_ms": 125.0,
+      "p95_ms": 235.4,
+      "answerable_p95_ms": 255.1,
+      "empty_p95_ms": 14.4,
+      "empty_queries": 50,
+      "empty_backend_searches": 0
+    }
+  },
+  "backend_trace": [
+    {
+      "answerable": true,
+      "total_ms": 566.95,
+      "spans": [
+        {
+          "phase": "scoped_ranked_search",
+          "ms": 164.8
+        }
+      ]
+    },
+    {
+      "answerable": false,
+      "total_ms": 5542.25,
+      "spans": [
+        {
+          "phase": "scoped_ranked_search",
+          "ms": 29.93
+        },
+        {
+          "phase": "empty_result_readiness",
+          "ms": 5501.36
+        }
+      ]
+    },
+    {
+      "answerable": false,
+      "total_ms": 2873.49,
+      "spans": [
+        {
+          "phase": "scoped_ranked_search",
+          "ms": 28.08
+        },
+        {
+          "phase": "empty_result_readiness",
+          "ms": 2840.69
+        }
+      ]
+    },
+    {
+      "answerable": true,
+      "total_ms": 22.99,
+      "spans": [
+        {
+          "phase": "scoped_ranked_search",
+          "ms": 18.45
+        }
+      ]
+    },
+    {
+      "answerable": true,
+      "total_ms": 22.36,
+      "spans": [
+        {
+          "phase": "scoped_ranked_search",
+          "ms": 18.01
+        }
+      ]
+    },
+    {
+      "answerable": false,
+      "total_ms": 2759.3,
+      "spans": [
+        {
+          "phase": "scoped_ranked_search",
+          "ms": 13.68
+        },
+        {
+          "phase": "empty_result_readiness",
+          "ms": 2741.17
+        }
+      ]
+    }
+  ]
+}

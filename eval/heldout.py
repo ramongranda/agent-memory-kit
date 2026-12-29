@@ -215,7 +215,13 @@ async def replay(args, backend, root):
             group_scores.append(group)
             for k, score in group.items():
                 paired[k] += score
+    trace = {}
+    if args.backend_trace:
+        from search_probe import probe
+
+        trace["backend_trace"] = await probe(profile, scopes[0][0][0], scopes[0][2][0])
     return dict(
+        **trace,
         **({"query_profile_ms": profiles} if args.profile else {}),
         seed=args.seed,
         notes=args.notes,
@@ -255,6 +261,11 @@ if __name__ == "__main__":
         "--profile",
         action="store_true",
         help="time backend search, note reads and temporal resolution per query",
+    )
+    p.add_argument(
+        "--backend-trace",
+        action="store_true",
+        help="time internal backend phases after retrieval measurements",
     )
     p.add_argument("--seed", type=int, default=9071)
     p.add_argument("--out", type=Path, required=True)

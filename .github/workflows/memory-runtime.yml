@@ -19,6 +19,14 @@ jobs:
           cargo build --locked
           python3 eval/temporal.py
           python3 eval/passages.py
+      - name: Test the Rust broker with a disposable desktop keyring
+        run: |
+          if ! command -v gnome-keyring-daemon >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends gnome-keyring dbus-daemon
+          fi
+          python3 eval/credential-keyring.py
+          "$(uv tool dir)/basic-memory/bin/python" eval/negative-search.py
       - name: Verify the scoped runtime using real MCP processes
         run: |
           export PATH="$HOME/.local/bin:$PATH"

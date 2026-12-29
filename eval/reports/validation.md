@@ -46,3 +46,11 @@ In two fresh backend sessions, direct Basic Memory text search and the AMK brief
 | [10,000 notes](query-profile-10000.json) | 300/300 | 109.1 ms | 4,298.1 ms | 113.7 ms | 4,424.0 ms |
 
 The slowest 15 of 300 large-corpus queries were all expected to return empty. Dividing the sum of measured search time by the sum of elapsed time over those 15 calls attributes 99.92% to the `bm_search` call. None reached a note read or the Rust resolver. This isolates the backend call, which includes transport and server processing. Distinguishing its internal ranking, scope filtering and fallback costs requires a backend trace. These observations did not trigger a change to the production retrieval path.
+
+## Scoped negative-search shortcut
+
+On the same seeded 10,000-note corpus, the bounded historical-scope check preserved 300/300 exact answers and abstentions across 50 scope groups. Overall p95 changed from 4,298.1 to 235.4 ms. Empty-result p95 changed from 4,424.0 to 14.4 ms. The 50 historical negative cases avoided the upstream search. Answerable p95 increased from 113.7 to 255.1 ms in these separate runs. The optimization targets provably empty scopes and histories. Other negative queries can still incur the backend cost.
+
+A separate probe issued six alternating hit/miss requests to a real Basic Memory 1.1.0 server on an indexed copy of the synthetic vault. It measured scoped ranking and the project index-readiness check inside the server. On a miss, the latter observes the project's files. The phase timings and the aggregate comparison are in the [negative-search report](negative-search.json). Reproduce both stages with `eval/heldout.py --notes 10000 --profile --backend-trace --out out/trace.json` using the Basic Memory environment.
+
+The broker test uses a throwaway GNOME keyring in two private D-Bus sessions. It checks hidden enrollment, rotation, retrieval after restarting the service, handoff through a private pipe, rejection of arbitrary operations and removal. Both scoped MCP profiles exposed the access check and only the explicitly opted-in profile registered execution. These tests use synthetic credentials. A live hosted pass requires two enrolled provider credentials.

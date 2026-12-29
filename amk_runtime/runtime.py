@@ -481,6 +481,28 @@ class Memory:
                 }
         return {"status": "empty"}
 
+    def history_possible(self, paths):
+        # Only immediate children of the scope can supply managed revisions.
+        # Bound local I/O; uncertainty always takes the ordinary backend path.
+        candidates = [p for p in paths if Path(p).parent.as_posix() == self.root]
+        if len(candidates) > 256:
+            return True
+        remaining = 512 * 1024
+        try:
+            for name in candidates:
+                path = self.checked(name)
+                size = path.stat().st_size
+                if size > remaining:
+                    return True
+                with path.open("rb") as stream:
+                    content = stream.read(remaining + 1)
+                remaining -= len(content)
+                if remaining < 0 or b"<!-- amk:" in content:
+                    return True
+        except (OSError, ValueError):
+            return True
+        return False
+
     async def brief(self, task, files=(), budget=1200, valid_at=None, known_at=None):
         if len(task) > 4096 or SECRET.search(task) or len(files) > 64:
             raise ValueError("unsupported or sensitive query")
@@ -492,6 +514,15 @@ class Memory:
         async with self.session() as call:
             mode = self.p.get("mode", "text")
             degraded = []
+            paths = self.legacy_paths()
+            if (
+                mode == "text"
+                and not files
+                and (not paths or (historical and not self.history_possible(paths)))
+            ):
+                return dict(
+                    status="empty", items=[], conflicts=[], mode=mode, degraded=[]
+                )
             try:
                 result = await call(
                     "bm_search", query=task, path=self.root, mode=mode, page_size=20
@@ -504,7 +535,6 @@ class Memory:
                 result = await call(
                     "bm_search", query=task, path=self.root, mode=mode, page_size=20
                 )
-            paths = self.legacy_paths()
             legacy_candidates = []
             ranks = {}
             for hit in result.get("results", []):

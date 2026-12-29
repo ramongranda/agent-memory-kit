@@ -5,10 +5,12 @@ import tomllib
 from pathlib import Path
 
 
-def client_profile(profile, directory, launcher, repo):
+def client_profile(profile, directory, launcher, repo, allow_hosted_handoff=False):
     target = Path(directory).expanduser().absolute()
     target.mkdir(mode=0o700, parents=True, exist_ok=False)
     args = ["--repo", str(repo), "mcp"]
+    if allow_hosted_handoff:
+        args.append("--allow-hosted-handoff")
     codex = target / "codex"
     copilot = target / "copilot"
     codex.mkdir(mode=0o700)

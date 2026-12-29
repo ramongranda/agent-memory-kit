@@ -21,6 +21,9 @@ def main():
         action="store_true",
         help="prompt privately for missing laboratory credentials",
     )
+    parser.add_argument(
+        "--credential-stdin", action="store_true", help=argparse.SUPPRESS
+    )
     args = parser.parse_args()
     missing = [
         name
@@ -28,10 +31,26 @@ def main():
         if not shutil.which(name)
     ]
     if missing:
+        if args.credential_stdin:
+            parser.error(
+                "required lab clients are missing; reinstall the runtime after installing both clients"
+            )
         print("not_run: missing executables: " + ", ".join(missing))
         return
     key = os.environ.get("AMK_LAB_CODEX_API_KEY")
     token = os.environ.get("AMK_LAB_COPILOT_TOKEN")
+    if args.credential_stdin:
+        try:
+            values = json.loads(sys.stdin.buffer.read(200000))
+            if (
+                not isinstance(values, list)
+                or len(values) != 2
+                or not all(isinstance(v, str) and v for v in values)
+            ):
+                raise ValueError()
+            key, token = values
+        except (ValueError, UnicodeError):
+            parser.error("invalid private credential input")
     if args.prompt and not (key and token):
         if not sys.stdin.isatty():
             parser.error("--prompt requires an interactive terminal")

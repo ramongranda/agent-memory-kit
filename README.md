@@ -63,6 +63,81 @@ New and cloned software projects belong under `~/workspaces/`.
 
 The optional Rust and Python runtime records sourced decisions, tracks retroactive corrections, and serves compact evidence through MCP. It includes a disposable local evaluation lab. See the [runtime guide](docs/scoped-memory.md), [implementation plan](docs/local-memory-plan.es.md), and [validation results](eval/reports/validation.md).
 
+## Reusable credentials on Ubuntu
+
+Install the optional runtime with `./install.sh --with-amk`. If Basic Memory is already installed in its uv tool environment, run `scripts/install-runtime.sh` from the checkout. The build requires Cargo and Rust 1.89 or later. For credentials, the desktop session must provide a persistent default Secret Service collection, such as a GNOME login keyring protected by a password. Install the Codex and Copilot CLIs before installing the runtime to capture their executable directories. Rerun the runtime installer if either CLI moves.
+
+The kit includes a Rust credential broker built on the open-source `secret-service` crate. It stores two dedicated lab credentials in the desktop keyring and can use them for one named operation, `hosted-handoff`. The shared Markdown vault contains project knowledge. The keyring contains the credentials. The CLI exposes enrollment, status, removal and the approved operation. It has no command to print a token or to run an arbitrary program with one. [Rust library](https://github.com/open-source-cooperative/secret-service-rs) · [Secret Service specification](https://specifications.freedesktop.org/secret-service/latest/description.html)
+
+### Enroll once and use from later sessions
+
+Run these commands in your own desktop terminal. The enrollment prompts hide input. Enter a dedicated OpenAI API key for `openai` and a GitHub token authorized for Copilot CLI for `copilot`. A fine-grained GitHub token needs the **Copilot Requests** permission. [Copilot CLI authentication](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)
+
+```bash
+amk credentials enroll openai
+amk credentials enroll copilot
+amk credentials status
+amk credentials run hosted-handoff
+```
+
+The broker retrieves the two entries from the unlocked keyring and passes them through a private pipe to the installed handoff runner. The runner authenticates each CLI in a disposable profile. It writes a random decision with one client and requires the other client to recover it through MCP. A successful live run prints both lines below and uses the associated provider accounts.
+
+```text
+pass: codex to copilot
+pass: copilot to codex
+```
+
+| Situation | What to do |
+|---|---|
+| A provider shows `missing` | Run `amk credentials enroll openai` or `amk credentials enroll copilot` in your terminal. |
+| The keyring is locked or unavailable | Unlock the login keyring in the desktop session and check `amk credentials status` again. |
+| A token has expired or needs rotation | Issue a replacement at the provider, then run `enroll` again for that provider. |
+| You want to remove access | Run `amk credentials forget openai` or `amk credentials forget copilot` and confirm. To invalidate the token elsewhere, revoke it at its provider as well. |
+| You need access after losing or replacing a machine | Restore a tested, encrypted backup of the desktop keyring with its unlock credentials, or issue new provider credentials and enroll them on the new machine. A vault backup contains only the Markdown memory. |
+
+Keep secrets out of chat, Git, notes and shell arguments. The broker limits what its interface returns. Other programs running as your desktop user remain subject to the desktop keyring's own access controls. Use separate OS accounts or equivalent isolation for mutually untrusted agents. Enrollment labels appear as **Agent Memory Kit · openai lab** and **Agent Memory Kit · copilot lab** in the desktop keyring manager.
+
+### What an agent can request
+
+A client connected to the scoped AMK server can call `amk_request_access` with `{"operation":"hosted-handoff"}`. It receives a readiness status or enrollment instructions. A shell-capable agent can invoke the fixed CLI operation. To give an MCP-only client the execution tool as well, generate an explicitly enabled profile in a new directory from a bound repository.
+
+```bash
+amk client-profile --allow-hosted-handoff "$HOME/.config/amk-handoff-clients"
+env CODEX_HOME="$HOME/.config/amk-handoff-clients/codex" codex
+# Or launch Copilot in its own profile.
+env COPILOT_HOME="$HOME/.config/amk-handoff-clients/copilot" copilot
+```
+
+These profiles register `amk_run_hosted_handoff`. Default scoped profiles expose only the access check for this capability. Direct Basic Memory profiles continue to serve the vault. Each client that needs broker tools must connect to the AMK server.
+
+### Can I sign in through the browser?
+
+Yes, for interactive client sessions. Run `codex login` or `copilot login --web-flow`, choose the intended account in the provider's page and approve the request. The client receives the authorization from its provider. The kit does not read browser cookies, saved passwords or browser profiles. Codex also supports ChatGPT sign-in, and Copilot CLI supports device-code login for remote terminals. Check the client's credential-store settings on the target machine. GitHub documents a plaintext fallback when a system credential store is unavailable. [Codex authentication](https://developers.openai.com/codex/auth/) · [Copilot CLI login](https://docs.github.com/en/copilot/reference/copilot-cli-reference/cli-command-reference)
+
+Browser sign-in authorizes the individual CLI. It does not populate the kit's lab entries or create an OpenAI API key. For the broker-backed live handoff, enroll the two dedicated credentials above. For a one-time lab run, `python3 eval/hosted-handoff.py --prompt` prompts privately without persisting the entries in the broker.
+
+## Field pilot and search diagnostics
+
+To observe one repository for seven days, run the field-pilot script from the kit checkout and point it at that repository. Bind the repository to the scoped runtime first. Record outcomes only after a genuine task provides evidence for them.
+
+```bash
+python3 scripts/field-pilot.py --repo "$HOME/workspaces/example" start
+python3 scripts/field-pilot.py --repo "$HOME/workspaces/example" status
+python3 scripts/field-pilot.py --repo "$HOME/workspaces/example" log reused "$(python3 -c 'import uuid; print(uuid.uuid4())')"
+```
+
+The four outcomes are `reused` for a verified decision that helped, `repeated-correction` when a user had to repeat a recorded correction, `obsolete` for an outdated answer actually delivered, and `no-match` for a lookup without evidence. The log stores an event UUID, timestamp and outcome in repo-specific local state under `$XDG_STATE_HOME/agent-memory-kit/field-pilots/` (default `~/.local/state/`). Reuse the UUID when retrying the same observation. The seven-day window ends even if the machine is offline. Run `close` after the deadline to write the local summary. Zero observations mean there was no recorded evidence.
+
+The synthetic evaluations are separate from field observations. A 10,000-note baseline returned all 300 expected results, but empty searches had a p95 of 4.42 seconds. On the same seeded corpus, the optimized run retained 300/300 correct results. Empty-result p95 fell to 14.4 ms and overall p95 to 235.4 ms. Answerable p95 rose from 113.7 to 255.1 ms in the separate runs. The kit can now skip text search when the authorized scope is empty or a bounded local check rules out managed history for a historical query. Ordinary current searches in populated scopes and hybrid searches keep their backend path. Run the internal trace on the synthetic corpus with the command below. It times the scoped search request and the extra index-readiness check after an empty result. [Validation reports](eval/reports/validation.md)
+
+```bash
+cargo build --locked
+mkdir -p out
+"$(uv tool dir)/basic-memory/bin/python" eval/heldout.py --notes 10000 --profile --backend-trace --out out/trace.json
+```
+
+The isolated credential test uses two private D-Bus sessions and a throwaway GNOME keyring. Run `cargo build --locked -p amk-credentials && python3 eval/credential-keyring.py` on a machine with `dbus-run-session` and `gnome-keyring-daemon`. It verifies rotation, persistence across a service restart and delivery through the private pipe using synthetic credentials. A real hosted handoff requires successful enrollment and both provider accounts. [Measured search and broker results](eval/reports/validation.md#scoped-negative-search-shortcut)
+
 ## Client support
 
 ### Codex
