@@ -17,7 +17,7 @@ async def run():
     params = StdioServerParameters(
         command=sys.executable, args=[str(APP), "mcp"], env=dict(os.environ)
     )
-    if sys.argv[1:] in (["record"], ["resolve-conflict"], ["regressions"], ["brief"]):
+    if sys.argv[1:] in (["pilot-log"], ["pilot-status"], ["record"], ["resolve-conflict"], ["regressions"], ["brief"]):
         tool = "amk_" + sys.argv[1].replace("-", "_")
         async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
             await session.initialize()

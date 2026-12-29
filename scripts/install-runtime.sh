@@ -8,6 +8,7 @@ cargo build --manifest-path "$repo_dir/Cargo.toml" --locked --release
 runtime_dir="${AGENT_MEMORY_INSTALL_ROOT:-$HOME/.local/opt/agent-memory-kit}/runtime"
 mkdir -p "$runtime_dir" "$HOME/.local/bin"
 install -m 755 "$repo_dir/target/release/amk" "$runtime_dir/amk-resolve"
+install -m 644 "$repo_dir/scripts/field-pilot.py" "$runtime_dir/"
 install -m 644 "$repo_dir"/amk_runtime/*.py "$runtime_dir/"
 install -m 755 "$repo_dir/target/release/amk-credentials" "$runtime_dir/amk-credentials"
 install -m 644 "$repo_dir/eval/hosted-handoff.py" "$repo_dir/eval/trace-mcp.py" "$runtime_dir/"

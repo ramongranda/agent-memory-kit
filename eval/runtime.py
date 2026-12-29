@@ -51,6 +51,26 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     binding = json.loads(
         run([python, ROOT / "amk_runtime/app.py", "bind", "--project", "atlas-lab"])
     )
+    def pilot_mcp(action, arguments):
+        return json.loads(run([python, ROOT / "eval/mcp_client.py", action], arguments))
+
+    pilot = [python, ROOT / "scripts/field-pilot.py"]
+    assert pilot_mcp("pilot-status", {}) == {"status": "not-started"}
+    run([*pilot, "start"])
+    event = str(uuid.uuid4())
+    observation = dict(outcome="reused", event_id=event, writer="codex", reader="copilot")
+    report = pilot_mcp("pilot-log", observation)
+    retry = json.loads(run([*pilot, "log", "reused", event, "--writer", "codex", "--reader", "copilot"]))
+    assert report == retry == pilot_mcp("pilot-status", {"period": 1})
+    assert report["observations"] == report["reuse_directions"]["codex->copilot"] == 1
+    original_repo = repo
+    repo = Path(tmp) / "second"
+    repo.mkdir()
+    run(["git", "init", "-q"])
+    run([python, ROOT / "amk_runtime/app.py", "bind", "--project", "atlas-lab"])
+    run([*pilot, "start"])
+    assert pilot_mcp("pilot-status", {})["observations"] == 0
+    repo = original_repo
     assert cli("doctor")["status"] == "ok"
     original = dict(
         key="header",

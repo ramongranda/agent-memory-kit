@@ -10,6 +10,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path
+from typing import Literal
 
 import patterns
 import promotion
@@ -240,6 +241,39 @@ def serve(mem, allow_hosted_handoff=False):
     server = FastMCP("Agent Memory Kit")
 
     broker = Path(__file__).with_name("amk-credentials")
+
+    async def pilot(*arguments):
+        script = Path(__file__).with_name("field-pilot.py")
+        if not script.is_file():
+            script = Path(__file__).resolve().parents[1] / "scripts/field-pilot.py"
+        process = await asyncio.create_subprocess_exec(
+            sys.executable, str(script), "--repo", mem.p["worktree"], *arguments,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        )
+        output, error = await process.communicate()
+        if process.returncode:
+            raise ValueError(error.decode().strip().splitlines()[-1])
+        return json.loads(output)
+
+    @server.tool(annotations={"readOnlyHint": True})
+    async def amk_pilot_status(period: int | None = None):
+        """Read the latest or a numbered field-pilot period for the bound repository."""
+        return await pilot("status", *([] if period is None else ["--period", str(period)]))
+
+    @server.tool
+    async def amk_pilot_log(
+        outcome: Literal["reused", "repeated-correction", "obsolete", "no-match"],
+        event_id: uuid.UUID,
+        empty_reason: Literal["scope_empty", "no_match", "budget", "unknown"] | None = None,
+        writer: Literal["codex", "copilot", "other"] | None = None,
+        reader: Literal["codex", "copilot", "other"] | None = None,
+    ):
+        """Record one verified outcome. Retry with the same UUID and event details."""
+        options = []
+        for option, value in (("--empty-reason", empty_reason), ("--writer", writer), ("--reader", reader)):
+            if value is not None:
+                options.extend([option, value])
+        return await pilot("log", outcome, str(event_id), *options)
 
     @server.tool
     async def amk_request_access(operation: str):
