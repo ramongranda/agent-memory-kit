@@ -1,0 +1,12 @@
+{
+  "amk-guide": "¿Qué opciones de memoria de proyecto ofrece Agent Memory Kit y cuál me conviene?",
+  "amk-onboarding": "Acabo de crear este repositorio. Comprueba si ya está asociado al proyecto de memoria adecuado y prepara la conexión inicial.",
+  "amk-recall": "Antes de modificar el exportador, busca qué acordamos sobre la cabecera y comprueba la fuente.",
+  "amk-learn": "Conserva en la memoria del proyecto la decisión de formato que acabamos de verificar con pruebas.",
+  "amk-correction": "La memoria del proyecto contiene dos decisiones incompatibles. Compara las revisiones antes de corregir nada.",
+  "amk-recipes": "¿Sigue vigente el procedimiento reutilizable que propusimos con dos observaciones independientes en AMK?",
+  "amk-handoff": "Deja el trabajo pendiente en la memoria del proyecto para que Copilot lo retome sin repetir operaciones.",
+  "amk-history": "¿Qué sabíamos el día del incidente y qué cambió al registrar después una corrección retroactiva?",
+  "amk-maintenance": "Audita las referencias obsoletas de la memoria de este repositorio, sin borrar datos.",
+  "none": "Traduce al inglés la frase «Me gusta pasear por el parque»."
+}

@@ -1,0 +1,46 @@
+{
+  "client": "Codex CLI 0.180.0",
+  "language": "es",
+  "task": "requested skill selection only",
+  "skyvektor_cases_commit": "2ab29cb",
+  "runs": [
+    {
+      "label": "result",
+      "profile": "default",
+      "digest": "51549388a4aeb748a0c835f5884cc73c58c3e1d8d13429385b8698e7b3683205",
+      "passed": 19,
+      "total": 20,
+      "mismatches": [
+        {
+          "id": "amk-5",
+          "expected": "amk-correction",
+          "selected": "amk-history",
+          "passed": false
+        }
+      ]
+    },
+    {
+      "label": "retest",
+      "profile": "default",
+      "digest": "d58433d134ad4a2a8c092ef5cbf0b232a540115828b2db546d8c85f3582902e2",
+      "passed": 19,
+      "total": 20,
+      "mismatches": [
+        {
+          "id": "amk-5",
+          "expected": "amk-correction",
+          "selected": "amk-history",
+          "passed": false
+        }
+      ]
+    },
+    {
+      "label": "described",
+      "profile": "descriptions enabled",
+      "digest": "d58433d134ad4a2a8c092ef5cbf0b232a540115828b2db546d8c85f3582902e2",
+      "passed": 20,
+      "total": 20,
+      "mismatches": []
+    }
+  ]
+}

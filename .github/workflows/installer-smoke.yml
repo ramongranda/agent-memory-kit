@@ -20,6 +20,7 @@ jobs:
         run: |
           python3 scripts/skills.py validate
           python3 tests/test_skills.py
+          python3 tests/test_routes.py
 
       - name: Run full installer in a disposable Ubuntu runner
         run: bash tests/installer-smoke.sh

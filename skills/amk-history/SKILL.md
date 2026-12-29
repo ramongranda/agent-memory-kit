@@ -1,6 +1,6 @@
 ---
 name: amk-history
-description: "Reconstruct evidence at two AMK knowledge cutoffs. Use for scheduled changes, incidents, retroactive corrections and historical comparisons."
+description: "Reconstruct AMK evidence at specific times. Use for schedules, incident timelines and retroactive comparisons across dates. For conflicting decisions without a time question use amk-correction."
 ---
 
 # AMK history

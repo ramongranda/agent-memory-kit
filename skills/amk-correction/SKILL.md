@@ -1,6 +1,6 @@
 ---
 name: amk-correction
-description: "Revise AMK evidence and resolve competing revisions. Use for user corrections, stale anchors or checksum conflicts."
+description: "Compare conflicting AMK decisions before making any change. Use even for read-only comparison of incompatible revisions, user corrections, stale anchors or checksum conflicts. Use amk-history for time-based reconstruction."
 ---
 
 # AMK corrections
