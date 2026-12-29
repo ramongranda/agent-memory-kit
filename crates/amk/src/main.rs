@@ -1,4 +1,5 @@
 //! Resolve one scoped decision at two points in time from JSON on stdin.
+mod backend;
 mod binding;
 mod client_profile;
 mod launcher;

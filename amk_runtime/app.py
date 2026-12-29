@@ -38,22 +38,6 @@ async def dispatch(mem, command, args):
         return await recipes.review(mem, **args)
     if command == "expand" and "ref" in args:
         return await mem.expand_note(args["ref"], args["checksum"])
-    if command == "doctor":
-        async with mem.session() as call:
-            await call(
-                "bm_search",
-                query="amk-healthcheck",
-                mode="text",
-                path=mem.root,
-                page_size=1,
-            )
-        return dict(
-            status="ok",
-            scope=mem.scope,
-            project=mem.p["project"],
-            mode=mem.p["mode"],
-            capabilities=sorted(mem.tools),
-        )
     if command == "brief":
         return await mem.brief(**args)
     if command == "resolve-conflict":
@@ -213,7 +197,7 @@ def main():
         args = args[2:]
     elif args and args[0].startswith("--repo="):
         args = args[1:]
-    native = ("bind", "credentials", "pilot", "client-profile", "mcp")
+    native = ("bind", "credentials", "doctor", "pilot", "client-profile", "mcp")
     if args and args[0] in native:
         launcher = shutil.which("amk")
         if not launcher:
@@ -243,7 +227,6 @@ def main():
     for action in (
         "inventory",
         "inspect",
-        "doctor",
         "record",
         "brief",
         "review",
@@ -301,7 +284,7 @@ def main():
     elif args.command == "regressions":
         print(encode(asyncio.run(mem.regressions(key=args.key))))
     else:
-        payload = {} if args.command == "doctor" else json.load(sys.stdin)
+        payload = json.load(sys.stdin)
         print(encode(asyncio.run(dispatch(mem, args.command, payload))))
 
 

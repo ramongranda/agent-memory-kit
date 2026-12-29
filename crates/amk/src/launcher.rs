@@ -28,6 +28,13 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
         tail = &tail[1..];
     }
     let err: io::Error = match tail.split_first() {
+        Some((action, rest)) if action == "doctor" => {
+            crate::backend::DoctorOptions::parse_from(
+                std::iter::once("doctor".to_owned()).chain(rest.iter().cloned()),
+            );
+            println!("{}", crate::backend::doctor(&profile(repo)?)?);
+            return Ok(());
+        }
         Some((action, rest)) if action == "bind" => {
             println!("{}", crate::binding::bind(repo, runtime, rest)?);
             return Ok(());
