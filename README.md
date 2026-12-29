@@ -1,5 +1,6 @@
 # Agent Memory Kit
 
+[Install the prebuilt Ubuntu x86_64 release, upgrade or roll back](docs/portable-release.md) · [Download releases](https://github.com/ramongranda/agent-memory-kit/releases)
 **A local-first, shared Markdown memory vault for coding agents.** Connect Codex, GitHub Copilot, and other MCP-compatible clients to one knowledge base, then browse the same notes in Bref or any Markdown editor.
 
 The Ubuntu installer sets up a shared vault and client connections. An optional Rust runtime adds scoped search, decision history, source checks and human-reviewed sharing across repositories.
