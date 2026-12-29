@@ -160,6 +160,19 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     assert cli("resolve-conflict", winner)["status"] == "unchanged"
     remaining = cli("brief", {"task": "header"})["conflict_details"]["header"]
     assert remaining["revisions"] == sorted([winner["op"], third_id])
+
+    def verify_key(key):
+        cli_report = json.loads(
+            run([python, ROOT / "amk_runtime/app.py", "regressions", "--key", key])
+        )
+        mcp_report = json.loads(
+            run([python, ROOT / "eval/mcp_client.py", "regressions"], {"key": key})
+        )
+        assert mcp_report == cli_report
+        return cli_report
+
+    assert verify_key("header")["status"] == "pass"
+    assert verify_key("absent")["status"] == "empty"
     assert cli("regressions")["status"] == "pass"
     # Simulate a faulty writer that superseded an extra branch. The independent
     # list of reviewed revisions still records the original two-branch request.
@@ -189,7 +202,17 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
         )
 
     edit_parents(parents, parents + [third_id], remaining["checksum"])
-    assert cli("regressions")["failures"] == [winner["op"]]
+    failed = verify_key("header")
+    assert failed["status"] == "fail" and failed["failures"] == [winner["op"]]
+    assert failed["failure_details"] == [
+        dict(
+            key="header",
+            revision=winner["op"],
+            reason="supersession_mismatch",
+            missing=[third_id],
+            unexpected=[],
+        )
+    ]
     edit_parents(
         parents + [third_id], parents, cli("review", {"key": "header"})["checksum"]
     )

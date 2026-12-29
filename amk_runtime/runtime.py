@@ -319,49 +319,70 @@ class Memory:
             return {result["revision"]}
         return set(result.get("revisions", []))
 
-    async def regressions(self):
+    async def regressions(self, key=None):
         rows_checked = 0
-        errors = []
+        details = []
+        paths = (
+            [decision_path(self.scope, key)]
+            if key is not None
+            else sorted(self.legacy_paths())
+        )
+        found = False
         async with self.session() as call:
-            for path in sorted(self.legacy_paths()):
+            for path in paths:
+                if Path(path).parent.as_posix() != self.root:
+                    continue
+                note = self.checked(path)
                 if (
-                    Path(path).parent.as_posix() != self.root
-                    or "<!-- amk:revision -->" not in self.checked(path).read_text()
+                    not note.is_file()
+                    or "<!-- amk:revision -->" not in note.read_text()
                 ):
                     continue
-                key = Path(path).stem
-                rows, _ = await self.read(call, key)
+                note_key = Path(path).stem
+                rows, _ = await self.read(call, note_key)
+                found = found or bool(rows)
                 recorded_at = {r["id"]: r["recorded_at"] for r in rows}
                 for row in rows:
                     resolution = row.get("resolution", False)
                     if not row.get("supersedes") and not resolution:
                         continue
                     rows_checked += 1
-                    active = self._active_ids(rows, key, row)
-                    if not resolution:
-                        # Peers recorded in the same instant are visible in this replay.
-                        if row["id"] not in active or any(
-                            recorded_at[id_] != row["recorded_at"] for id_ in active
-                        ):
-                            errors.append(row["id"])
-                        continue
-                    # Evaluate the same effective instant and knowledge cutoff, once
-                    # without this write and once with it. Concurrent peers still count.
-                    before = self._active_ids(
-                        [r for r in rows if r is not row], key, row
-                    )
-                    parents = row.get("supersedes", [])
-                    reviewed = set(row.get("reviewed_revisions", parents))
-                    expected = (before - reviewed) | {row["id"]}
-                    if (
-                        len(reviewed) < 2
-                        or not reviewed.issubset(before)
-                        or reviewed != set(parents)
-                        or active != expected
-                    ):
-                        errors.append(row["id"])
+                    active = self._active_ids(rows, note_key, row)
+                    reason = None
+                    if resolution:
+                        before = self._active_ids(
+                            [r for r in rows if r is not row], note_key, row
+                        )
+                        parents = set(row.get("supersedes", []))
+                        reviewed = set(row.get("reviewed_revisions", parents))
+                        expected = (before - reviewed) | {row["id"]}
+                        if len(reviewed) < 2 or not reviewed.issubset(before):
+                            reason = "invalid_reviewed_revisions"
+                        elif reviewed != parents:
+                            reason = "supersession_mismatch"
+                    else:
+                        # Concurrent peers are visible at the same knowledge cutoff.
+                        expected = {
+                            id_
+                            for id_ in active
+                            if recorded_at[id_] == row["recorded_at"]
+                        } | {row["id"]}
+                    if active != expected or reason:
+                        details.append(
+                            dict(
+                                key=note_key,
+                                revision=row["id"],
+                                reason=reason or "active_revisions_mismatch",
+                                missing=sorted(expected - active),
+                                unexpected=sorted(active - expected),
+                            )
+                        )
+        status = "empty" if key is not None and not found else "pass"
         return dict(
-            status="fail" if errors else "pass", checked=rows_checked, failures=errors
+            status="fail" if details else status,
+            checked=rows_checked,
+            failures=[entry["revision"] for entry in details],
+            failure_details=details,
         )
 
     async def record(

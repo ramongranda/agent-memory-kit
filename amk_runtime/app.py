@@ -70,7 +70,7 @@ def bind(args, root):
 
 async def dispatch(mem, command, args):
     if command == "regressions":
-        return await mem.regressions()
+        return await mem.regressions(**args)
     if command == "propose":
         return await recipes.propose(mem, **args)
     if command == "recipe":
@@ -345,6 +345,11 @@ def serve(mem, allow_hosted_handoff=False):
         )
 
     @server.tool(annotations={"readOnlyHint": True})
+    async def amk_regressions(key: str | None = None):
+        """Verify scoped decision history and report missing or unexpected active revisions."""
+        return await mem.regressions(key=key)
+
+    @server.tool(annotations={"readOnlyHint": True})
     async def amk_compare(key: str, revisions: list[str], checksum: str):
         """Compare two cited revisions as evidence. Neither revision is selected or applied."""
         return await dispatch(
@@ -456,8 +461,10 @@ def main():
     client.add_argument("--allow-hosted-handoff", action="store_true")
     mcp = sub.add_parser("mcp")
     mcp.add_argument("--allow-hosted-handoff", action="store_true")
+    sub.add_parser("regressions").add_argument(
+        "--key", help="check only this decision key"
+    )
     for action in (
-        "regressions",
         "inventory",
         "inspect",
         "doctor",
@@ -532,10 +539,10 @@ def main():
         print(encode(inventory(mem)))
     elif args.command == "mcp":
         serve(mem, args.allow_hosted_handoff)
+    elif args.command == "regressions":
+        print(encode(asyncio.run(mem.regressions(key=args.key))))
     else:
-        payload = (
-            {} if args.command in {"doctor", "regressions"} else json.load(sys.stdin)
-        )
+        payload = {} if args.command == "doctor" else json.load(sys.stdin)
         print(encode(asyncio.run(dispatch(mem, args.command, payload))))
 
 
