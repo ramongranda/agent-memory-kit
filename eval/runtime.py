@@ -160,6 +160,40 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     assert cli("resolve-conflict", winner)["status"] == "unchanged"
     remaining = cli("brief", {"task": "header"})["conflict_details"]["header"]
     assert remaining["revisions"] == sorted([winner["op"], third_id])
+    assert cli("regressions")["status"] == "pass"
+    # Simulate a faulty writer that superseded an extra branch. The independent
+    # list of reviewed revisions still records the original two-branch request.
+    parents = sorted(winner["revisions"])
+
+    def parent_field(ids):
+        return '"supersedes":' + json.dumps(ids, separators=(",", ":"))
+
+    def edit_parents(old, new, checksum):
+        run(
+            [
+                backend,
+                "tool",
+                "edit",
+                str(note.relative_to(vault)),
+                "--project",
+                "atlas-lab",
+                "--command",
+                "find_replace",
+                "--find-text",
+                parent_field(old),
+                "--content",
+                parent_field(new),
+                "--expected-checksum",
+                checksum,
+            ]
+        )
+
+    edit_parents(parents, parents + [third_id], remaining["checksum"])
+    assert cli("regressions")["failures"] == [winner["op"]]
+    edit_parents(
+        parents + [third_id], parents, cli("review", {"key": "header"})["checksum"]
+    )
+    remaining = cli("brief", {"task": "header"})["conflict_details"]["header"]
     final = dict(
         merge,
         revisions=remaining["revisions"],

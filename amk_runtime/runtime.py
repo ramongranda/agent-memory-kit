@@ -311,6 +311,14 @@ class Memory:
                 result[name] = None
         return result
 
+    def _active_ids(self, rows, key, revision):
+        result = self.resolve(
+            rows, key, revision["valid_from"], revision["recorded_at"]
+        )
+        if result["status"] == "ok":
+            return {result["revision"]}
+        return set(result.get("revisions", []))
+
     async def regressions(self):
         rows_checked = 0
         errors = []
@@ -323,14 +331,34 @@ class Memory:
                     continue
                 key = Path(path).stem
                 rows, _ = await self.read(call, key)
+                recorded_at = {r["id"]: r["recorded_at"] for r in rows}
                 for row in rows:
-                    if not row.get("supersedes"):
+                    resolution = row.get("resolution", False)
+                    if not row.get("supersedes") and not resolution:
                         continue
-                    result = self.resolve(
-                        rows, key, row["valid_from"], row["recorded_at"]
-                    )
                     rows_checked += 1
-                    if result.get("revision") != row["id"]:
+                    active = self._active_ids(rows, key, row)
+                    if not resolution:
+                        # Peers recorded in the same instant are visible in this replay.
+                        if row["id"] not in active or any(
+                            recorded_at[id_] != row["recorded_at"] for id_ in active
+                        ):
+                            errors.append(row["id"])
+                        continue
+                    # Evaluate the same effective instant and knowledge cutoff, once
+                    # without this write and once with it. Concurrent peers still count.
+                    before = self._active_ids(
+                        [r for r in rows if r is not row], key, row
+                    )
+                    parents = row.get("supersedes", [])
+                    reviewed = set(row.get("reviewed_revisions", parents))
+                    expected = (before - reviewed) | {row["id"]}
+                    if (
+                        len(reviewed) < 2
+                        or not reviewed.issubset(before)
+                        or reviewed != set(parents)
+                        or active != expected
+                    ):
                         errors.append(row["id"])
         return dict(
             status="fail" if errors else "pass", checked=rows_checked, failures=errors
@@ -497,6 +525,7 @@ class Memory:
                 )
                 if reviewed:
                     rev["resolution"] = True
+                    rev["reviewed_revisions"] = reviewed
                 self.resolve([*records, rev], key, rev["valid_from"], stamp)
                 section = f"\n## {op}\n{text}\n\n{reason}\n\n<!-- amk:revision -->\n```json\n{encode(rev)}\n```\n"
                 if checksum:
