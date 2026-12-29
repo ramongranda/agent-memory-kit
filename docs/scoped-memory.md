@@ -130,6 +130,8 @@ The draft stays under the user's private state directory. Pending drafts expire 
 
 ## Restore an offline text profile
 
+For a real transfer, use the installed `amk backup` and `amk restore` commands. [Transfer a vault and its deletion markers](portable-release.md#transfer-memory-to-a-different-checkout).
+
 For a synthetic transfer, run `cargo run --locked -p amk --example lab -- seed /tmp/amk-fixture` on the source machine. Copy that generated fixture directory and run `cargo run --locked -p amk --example lab -- restore /tmp/amk-fixture` on the target with the runtime installed. The fixture deliberately includes an old snapshot of a forgotten note. The check verifies the current decision and the continued suppression of that snapshot after rebuilding search. For an offline restoration, register the empty destination project first, copy the Markdown and deletion markers, then run `basic-memory reindex --search --project PROJECT`. Bind the new checkout using the original scope UUID.
 
 Current queries include changed worktree paths, including both names of a detected Git rename. Historical queries use only explicitly supplied file paths. Use `--ignore-worktree` when binding to disable automatic path collection. File contents stay out of the retrieval query.

@@ -7,6 +7,8 @@ The Ubuntu installer sets up a shared vault and client connections. An optional 
 
 [Agent skills](docs/skills.md) · Nine scoped workflows, optional SkyVektor integration and a shared installer for four clients.
 
+Transfer an existing vault with `amk backup FILE`, preview it on the new machine with `amk restore FILE`, then use `--apply` to restore and reindex. [Backup contents and conflict handling](docs/portable-release.md#transfer-memory-to-a-different-checkout).
+
 ## Agent ecosystem
 
 Agent is a family of tools for coding agents. Choose the components that fit your workflow.

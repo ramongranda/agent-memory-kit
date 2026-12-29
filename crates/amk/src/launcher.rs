@@ -88,6 +88,10 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
             }
             return Ok(());
         }
+        Some((action, rest)) if action == "backup" || action == "restore" => {
+            println!("{}", crate::backup::run(repo, runtime, action, rest)?);
+            return Ok(());
+        }
         Some((action, rest)) if action == "doctor" => {
             crate::backend::DoctorOptions::parse_from(
                 std::iter::once("doctor".to_owned()).chain(rest.iter().cloned()),
@@ -139,7 +143,7 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
                 .exec()
         }
         _ => {
-            let usage="amk [--repo DIR] <bind|brief|record|review|compare|expand|timeline|resolve-conflict|regressions|inspect|inventory|forget|propose|recipe|patterns|draft-skill|stage-global|publish-global|doctor|client-profile|mcp|pilot|credentials|web-handoff>";
+            let usage="amk [--repo DIR] <backup|restore|bind|brief|record|review|compare|expand|timeline|resolve-conflict|regressions|inspect|inventory|forget|propose|recipe|patterns|draft-skill|stage-global|publish-global|doctor|client-profile|mcp|pilot|credentials|web-handoff>";
             if tail.is_empty() || matches!(tail[0].as_str(), "--help" | "-h") {
                 println!("{usage}");
                 return Ok(());

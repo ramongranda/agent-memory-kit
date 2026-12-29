@@ -1,5 +1,6 @@
 //! Resolve one scoped decision at two points in time from JSON on stdin.
 mod backend;
+mod backup;
 mod binding;
 mod brief;
 #[cfg(debug_assertions)]

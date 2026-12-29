@@ -17,7 +17,7 @@ pub fn doctor(profile: &Value) -> Result<Value> {
         .build()?
         .block_on(check(profile))
 }
-fn verify_listing(listing: &Value, project: &str, vault: &Path) -> Result<()> {
+pub(crate) fn verify_listing(listing: &Value, project: &str, vault: &Path) -> Result<()> {
     let entry = listing["projects"]
         .as_array()
         .context("missing project listing")?

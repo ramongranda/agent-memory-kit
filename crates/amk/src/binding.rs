@@ -94,6 +94,21 @@ struct Options {
 }
 pub fn bind(repo: &Path, runtime: &Path, args: &[String]) -> Result<Value> {
     let args = Options::parse_from(std::iter::once("bind".to_owned()).chain(args.iter().cloned()));
+    let (path, value) = prepare(repo, runtime, args)?;
+    save(&path, &value)?;
+    Ok(json!({"status":"bound","scope":value["scope"],"profile":path}))
+}
+pub(crate) fn restore_binding(
+    repo: &Path,
+    runtime: &Path,
+    project: &str,
+    scope: Uuid,
+) -> Result<(PathBuf, Value)> {
+    let args =
+        Options::try_parse_from(["bind", "--project", project, "--scope", &scope.to_string()])?;
+    prepare(repo, runtime, args)
+}
+fn prepare(repo: &Path, runtime: &Path, args: Options) -> Result<(PathBuf, Value)> {
     let b = Binding::locate(repo)?;
     let backend = executable("basic-memory")?;
     let resolver = std::path::absolute(
@@ -120,7 +135,10 @@ pub fn bind(repo: &Path, runtime: &Path, args: &[String]) -> Result<Value> {
     let value = json!({"project":args.project,"vault":vault,"root":b.root,"scope":scope,"state":b.config.join("state"),
         "backend":backend,"resolver":resolver,"mode":args.mode,"worktree_anchors":!args.ignore_worktree,
         "graph":args.graph,"graph_hops":args.graph_hops,"handoff_days":args.handoff_days,"shared_notes":args.share});
-    let parent = b.path.parent().context("missing profiles directory")?;
+    Ok((b.path, value))
+}
+pub(crate) fn save(path: &Path, value: &Value) -> Result<()> {
+    let parent = path.parent().context("missing profiles directory")?;
     fs::DirBuilder::new()
         .mode(0o700)
         .recursive(true)
@@ -128,6 +146,6 @@ pub fn bind(repo: &Path, runtime: &Path, args: &[String]) -> Result<Value> {
     let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
     tmp.write_all(&serde_json::to_vec(&value)?)?;
     tmp.as_file().sync_all()?;
-    tmp.persist_noclobber(&b.path)?;
-    Ok(json!({"status":"bound","scope":scope,"profile":b.path}))
+    tmp.persist_noclobber(path)?;
+    Ok(())
 }
