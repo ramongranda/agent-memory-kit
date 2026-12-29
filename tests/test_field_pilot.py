@@ -230,6 +230,20 @@ class FieldPilotTests(unittest.TestCase):
         self.assertEqual(self.pilot("status"), successor)
         self.assertEqual(json.loads(self.db.with_name("report.json").read_text()), closed)
 
+    def test_expected_period_guards_new_events_and_retries(self):
+        self.pilot("start")
+        event = ["log", "reused", str(uuid.uuid4())]
+        self.pilot(*event, "--expected-period", "1")
+        self.expire_period()
+        archived = self.pilot("close")
+        successor = self.pilot("next")
+        late = ["log", "obsolete", str(uuid.uuid4())]
+        self.assertIn("expected period 1", self.pilot(*late, "--expected-period", "1", error=True))
+        self.assertEqual(self.pilot(*event, "--expected-period", "1"), archived)
+        self.assertIn("expected period 2", self.pilot(*event, "--expected-period", "2", error=True))
+        self.assertEqual(self.pilot("status"), successor)
+        self.assertEqual(self.pilot(*late, "--expected-period", "2")["observations"], 1)
+
     def expire_period(self):
         with sqlite3.connect(self.db) as db:
             db.execute(

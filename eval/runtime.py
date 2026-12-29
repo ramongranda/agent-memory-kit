@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     assert pilot_mcp("pilot-status", {}) == {"status": "not-started"}
     run([*pilot, "start"])
     event = str(uuid.uuid4())
-    observation = dict(outcome="reused", event_id=event, writer="codex", reader="copilot")
+    observation = dict(outcome="reused", event_id=event, writer="codex", reader="copilot", expected_period=1)
     report = pilot_mcp("pilot-log", observation)
     retry = json.loads(run([*pilot, "log", "reused", event, "--writer", "codex", "--reader", "copilot"]))
     assert report == retry == pilot_mcp("pilot-status", {"period": 1})

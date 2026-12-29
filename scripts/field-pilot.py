@@ -55,6 +55,7 @@ def main():
     event.add_argument("outcome", choices=OUTCOMES)
     event.add_argument("event_id", type=uuid.UUID)
     event.add_argument("--empty-reason", choices=EMPTY_REASONS)
+    event.add_argument("--expected-period", type=int, help="require this observation period")
     event.add_argument("--writer", choices=CLIENTS)
     event.add_argument("--reader", choices=CLIENTS)
     args = parser.parse_args()
@@ -138,6 +139,8 @@ def main():
         if not period:
             parser.error("unknown observation period")
         period_id, start, end, finalized = period
+        if args.action == "log" and args.expected_period not in (None, period_id):
+            parser.error(f"expected period {args.expected_period}, observation belongs to period {period_id}")
         active = period_active(now, end, finalized)
         if args.action == "log" and requested_period is None:
             if not active:

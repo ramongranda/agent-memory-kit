@@ -277,9 +277,13 @@ def serve(mem, allow_hosted_handoff=False):
         empty_reason: Literal["scope_empty", "no_match", "budget", "unknown"] | None = None,
         writer: Literal["codex", "copilot", "other"] | None = None,
         reader: Literal["codex", "copilot", "other"] | None = None,
+        expected_period: int | None = None,
     ):
-        """Record one verified outcome. Retry with the same UUID and event details."""
-        options = []
+        """Record one verified outcome. Retry with the same UUID and event details.
+
+        Set expected_period when queuing an event to guard against a period change.
+        """
+        options = [] if expected_period is None else ["--expected-period", str(expected_period)]
         for option, value in (("--empty-reason", empty_reason), ("--writer", writer), ("--reader", reader)):
             if value is not None:
                 options.extend([option, value])
