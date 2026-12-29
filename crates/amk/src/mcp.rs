@@ -1,5 +1,6 @@
 //! MCP transport and tool authorization for the installed stdio server.
 use anyhow::{anyhow, ensure, Context, Result};
+use rmcp::transport::{async_rw::AsyncRwTransport, Transport};
 use rmcp::{model::*, service::RequestContext, ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::{json, Value};
 use std::{
@@ -222,13 +223,57 @@ impl ServerHandler for Server {
         })
     }
 }
+// Some clients probe the newer stateless protocol before opening a stateful session.
+// Reply on the same connection so those clients can negotiate with the SDK.
+struct NegotiatingTransport<T> {
+    inner: T,
+    initializing: bool,
+}
+impl<T: Transport<RoleServer>> Transport<RoleServer> for NegotiatingTransport<T> {
+    type Error = T::Error;
+    fn send(
+        &mut self,
+        message: ServerJsonRpcMessage,
+    ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send + 'static {
+        self.inner.send(message)
+    }
+    async fn receive(&mut self) -> Option<ClientJsonRpcMessage> {
+        loop {
+            let message = self.inner.receive().await?;
+            if self.initializing {
+                if let JsonRpcMessage::Request(req) = &message {
+                    if matches!(&req.request, ClientRequest::CustomRequest(method) if method.method=="server/discover")
+                    {
+                        let error =
+                            ErrorData::new(ErrorCode::METHOD_NOT_FOUND, "Method not found", None);
+                        self.inner
+                            .send(ServerJsonRpcMessage::error(error, Some(req.id.clone())))
+                            .await
+                            .ok()?;
+                        continue;
+                    }
+                }
+                self.initializing = false;
+            }
+            return Some(message);
+        }
+    }
+    async fn close(&mut self) -> Result<(), Self::Error> {
+        self.inner.close().await
+    }
+}
 pub fn serve(runtime: &Path, repo: PathBuf, hosted: bool) -> Result<()> {
     let server = Arc::new(Server::new(runtime, repo, hosted)?);
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?
         .block_on(async {
-            match server.clone().serve(rmcp::transport::stdio()).await {
+            let (input, output) = rmcp::transport::stdio();
+            let transport = NegotiatingTransport {
+                inner: AsyncRwTransport::new_server(input, output),
+                initializing: true,
+            };
+            match server.clone().serve(transport).await {
                 Ok(session) => {
                     session.waiting().await?;
                 }
@@ -245,6 +290,36 @@ pub fn serve(runtime: &Path, repo: PathBuf, hosted: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn discovery_probe_then_initialize() -> Result<()> {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+        let (client, server) = tokio::io::duplex(8192);
+        let (input, output) = tokio::io::split(server);
+        let mut transport = NegotiatingTransport {
+            inner: AsyncRwTransport::new_server(input, output),
+            initializing: true,
+        };
+        let receive = tokio::spawn(async move { transport.receive().await });
+        let (input, mut output) = tokio::io::split(client);
+        let mut lines = BufReader::new(input).lines();
+        output
+            .write_all(b"{\"jsonrpc\":\"2.0\",\"id\":\"probe\",\"method\":\"server/discover\"}\n")
+            .await?;
+        let reply: Value = serde_json::from_str(
+            &lines
+                .next_line()
+                .await?
+                .context("missing discovery response")?,
+        )?;
+        assert_eq!(reply["error"]["code"], -32601);
+        assert_eq!(reply["id"], "probe");
+        let init = json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"release","version":"1"}}});
+        output.write_all(format!("{init}\n").as_bytes()).await?;
+        let message = serde_json::to_value(receive.await?.context("missing SDK request")?)?;
+        assert_eq!(message["method"], "initialize");
+        assert_eq!(message["id"], 1);
+        Ok(())
+    }
     #[test]
     fn catalog_and_gate_are_independent_of_the_memory_backend() -> Result<()> {
         let missing = Path::new("/nonexistent-amk-test-runtime");
