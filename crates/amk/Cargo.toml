@@ -22,3 +22,7 @@ regex = "1"
 unicode-casefold = "0.2.0"
 rpassword = "8"
 zeroize = "1"
+
+[dev-dependencies]
+indexmap = "2.15.0"
+rand_mt = { version = "6.1", default-features = false }

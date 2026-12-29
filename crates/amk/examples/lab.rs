@@ -19,8 +19,16 @@ struct Cli {
 #[derive(Subcommand)]
 enum Action {
     Registration,
-    Seed { bundle: PathBuf },
-    Restore { bundle: PathBuf },
+    Probe {
+        #[arg(long, default_value = "atlas-lab")]
+        project: String,
+    },
+    Seed {
+        bundle: PathBuf,
+    },
+    Restore {
+        bundle: PathBuf,
+    },
 }
 const SCOPE: &str = "549f0d26-39e1-4abd-a29f-362ca1132f08";
 struct Fixture {
@@ -29,7 +37,7 @@ struct Fixture {
     vault: PathBuf,
 }
 impl Fixture {
-    async fn new() -> Result<Self> {
+    async fn new(project: &str) -> Result<Self> {
         let home = tempfile::Builder::new().prefix("amk-fixture-").tempdir()?;
         let repo = home.path().join("repo");
         let vault = home.path().join("vault");
@@ -42,7 +50,7 @@ impl Fixture {
             &[
                 "project",
                 "add",
-                "atlas-lab",
+                project,
                 lab.vault.to_str().context("invalid vault")?,
                 "--local",
             ],
@@ -122,8 +130,84 @@ fn copy_tree(from: &Path, to: &Path) -> Result<()> {
     }
     Ok(())
 }
+async fn probe(lab: &Fixture, project: &str) -> Result<()> {
+    use rmcp::{model::CallToolRequestParams, transport::TokioChildProcess, ServiceExt};
+    let identifier = "Projects/atlas/Decision.md";
+    let marker = "atlas-fixture-compat";
+    for write in [true, false] {
+        let mut command = Command::new("basic-memory");
+        command
+            .args(["mcp", "--project", project])
+            .current_dir(&lab.repo)
+            .env_clear()
+            .env("PATH", env::var_os("PATH").context("missing PATH")?)
+            .env("HOME", lab.home.path())
+            .env("LANG", "C.UTF-8")
+            .env("HF_HUB_OFFLINE", "1")
+            .env("BASIC_MEMORY_NO_PROMOS", "1");
+        let session = ().serve(TokioChildProcess::new(command)?).await?;
+        let calls = if write {
+            vec![(
+                "bm_write",
+                json!({"identifier":identifier,"content":format!("# Decision\n\n{marker}"),"overwrite":false}),
+            )]
+        } else {
+            vec![
+                ("bm_search", json!({"query":"Decision","mode":"text"})),
+                ("bm_read", json!({"identifier":identifier})),
+                ("bm_context", json!({"identifier":identifier,"depth":1})),
+            ]
+        };
+        for (name, mut args) in calls {
+            args["project"] = json!(project);
+            args["output_format"] = json!("json");
+            let reply = session
+                .call_tool(
+                    CallToolRequestParams::new(name)
+                        .with_arguments(args.as_object().unwrap().clone()),
+                )
+                .await?;
+            ensure!(reply.is_error != Some(true), "probe call failed: {name}");
+            let data = reply.structured_content.context("missing result")?;
+            let value = data.get("result").unwrap_or(&data);
+            if name == "bm_read" {
+                ensure!(
+                    value["content"]
+                        .as_str()
+                        .is_some_and(|s| s.contains(marker))
+                        && value["checksum"].as_str().is_some_and(|s| !s.is_empty()),
+                    "missing read evidence"
+                );
+            }
+            if name == "bm_search" {
+                ensure!(
+                    value.to_string().contains(marker),
+                    "missing search evidence"
+                );
+            }
+        }
+        session.cancel().await?;
+    }
+    println!(
+        "{}",
+        json!({"project":project,"cross_session_recall":"pass","mode":"text"})
+    );
+    Ok(())
+}
+
 async fn exercise(action: Action) -> Result<()> {
-    let lab = Fixture::new().await?;
+    let project = match &action {
+        Action::Probe { project } => project.as_str(),
+        _ => "atlas-lab",
+    };
+    ensure!(
+        regex::Regex::new(r"^[A-Za-z0-9][A-Za-z0-9_-]*\z")?.is_match(project),
+        "invalid project"
+    );
+    let lab = Fixture::new(project).await?;
+    if matches!(action, Action::Probe { .. }) {
+        return tokio::time::timeout(Duration::from_secs(90), probe(&lab, project)).await?;
+    }
     if let Action::Registration = action {
         lab.amk(&["bind", "--project", "atlas-lab"], Value::Null)
             .await?;
@@ -218,7 +302,7 @@ async fn exercise(action: Action) -> Result<()> {
             );
             println!("PASS restore {SCOPE}");
         }
-        Action::Registration => unreachable!(),
+        Action::Registration | Action::Probe { .. } => unreachable!(),
     }
     Ok(())
 }

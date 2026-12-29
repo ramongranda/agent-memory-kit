@@ -5,7 +5,7 @@ The disposable project `atlas-lab` passed a write, process restart, text search,
 Run from the checkout with the uv-installed Basic Memory executable on PATH.
 
 ```bash
-python3 tools/lab/probe.py --isolated --project atlas-lab --json
+cargo run --locked -p amk --example lab -- probe --project atlas-lab
 cargo build --locked
 cargo test --locked -p amk --test temporal
 ```

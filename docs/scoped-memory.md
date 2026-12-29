@@ -88,9 +88,9 @@ cargo build --locked
 cargo test --locked -p amk --test temporal
 python3 eval/runtime.py
 cargo run --locked -p amk --example lab -- registration
-python3 tools/lab/replay.py --mode hybrid --weights "$HOME/.basic-memory/fastembed_cache" --variant B --out out/B
-python3 tools/lab/replay.py --mode hybrid --weights "$HOME/.basic-memory/fastembed_cache" --variant C --out out/C
-python3 tools/lab/score.py --baseline out/B --candidate out/C --report out/report.md
+cargo run --locked -p amk --example retrieval -- replay --mode hybrid --weights "$HOME/.basic-memory/fastembed_cache" --variant B --out out/B
+cargo run --locked -p amk --example retrieval -- replay --mode hybrid --weights "$HOME/.basic-memory/fastembed_cache" --variant C --out out/C
+cargo run --locked -p amk --example retrieval -- score --baseline out/B --candidate out/C --report out/report.md
 ```
 
 The retrieval fixture uses temporary storage and copies provisioned model weights. Corpus seed, model, mode, evidence and individual timings are stored in the output directory. Review the [retrieval comparison](../eval/reports/retrieval.md) and [multilingual comparison](../eval/reports/multilingual.md). These measure returned evidence. The temporal, recipe and MCP checks use separate cases. Model-generated coding success and long-term reduction of repeated mistakes need independent measurements.
@@ -111,7 +111,7 @@ The seeded fixture assigns unrelated identifiers to independent repositories. It
 
 A forget preview reports the number of dependent recipes. Applying it removes those recipe manifests and the source. A retry can finish an interrupted deletion with the original source checksum. Copies exported to other systems have their own retention policies.
 
-The [verified edit comparison](../eval/reports/task-edits.md) uses the same retrieval packets to generate and verify disposable JSON configuration edits. Reproduce it after the paired retrieval commands with `python3 tools/lab/tasks.py --baseline out/B --candidate out/C --report out/task-edits.md`.
+The [verified edit comparison](../eval/reports/task-edits.md) uses the same retrieval packets to generate and verify disposable JSON configuration edits. Reproduce it after the paired retrieval commands with `cargo run --locked -p amk --example retrieval -- tasks --baseline out/B --candidate out/C --report out/task-edits.md`.
 
 Use `amk inspect` for a Markdown table of current, conflicting, stale and invalid sources. The report goes to standard output. Configure a new binding with `--handoff-days N` to change the 14-day default. With `--graph --graph-hops 2` a compound query can traverse a second explicit wikilink within the allowed scope. Short links with ambiguous targets are skipped.
 
@@ -163,5 +163,5 @@ Use a full Git checkout containing baseline commit `8047065`. Both versions rece
 cargo build --locked
 mkdir -p out/paired
 "$(uv tool dir)/basic-memory/bin/python" eval/heldout.py --notes 10000 --paired-latency --out out/paired/latency.json
-python3 eval/report_paired.py out/paired/latency.json
+cargo run --locked -p amk --example retrieval -- latency out/paired/latency.json
 ```

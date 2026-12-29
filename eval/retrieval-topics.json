@@ -1,0 +1,62 @@
+[
+  [
+    "header",
+    "Which export header does Atlas require?",
+    "The export header for legacy clients is"
+  ],
+  [
+    "timeout",
+    "¿Cuánto espera el consumidor?",
+    "The consumer timeout in seconds is"
+  ],
+  [
+    "retry",
+    "What is the retry ceiling?",
+    "El límite de reintentos es"
+  ],
+  [
+    "footer",
+    "footer checksum",
+    "The checksum algorithm for the footer is"
+  ],
+  [
+    "format",
+    "compatibility format",
+    "The compatibility format is"
+  ],
+  [
+    "retention",
+    "retention window",
+    "The retention window is"
+  ],
+  [
+    "release",
+    "release channel",
+    "The approved release channel is"
+  ],
+  [
+    "endpoint",
+    "endpoint",
+    "The private development endpoint alias is"
+  ],
+  [
+    "symbol",
+    "Serializer output",
+    "Serializer output must include"
+  ],
+  [
+    "migration",
+    "migration rollback",
+    "The verified rollback procedure uses"
+  ],
+  [
+    "redaction",
+    "redaction marker",
+    "The approved public redaction marker is"
+  ],
+  [
+    "handoff",
+    "handoff ticket",
+    "The next handoff ticket is"
+  ]
+]

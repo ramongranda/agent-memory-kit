@@ -41,11 +41,9 @@ for program in codex copilot node basic-memory git; do
     fi
 done
 printf '%s\n' "${client_path}$HOME/.local/bin:/usr/bin:/bin" > "$runtime_dir/handoff-path"
-# Retire the installer-owned Python executables superseded by native binaries.
-rm -f -- "$runtime_dir/trace-mcp.py" "$runtime_dir/field-pilot.py" "$runtime_dir/sections.py"
 
 # Remove obsolete kit-owned files from installations upgraded in place.
-for old in app.py integration.py patterns.py promotion.py recipes.py runtime.py hosted-handoff.py backend-interpreter; do
+for old in trace-mcp.py field-pilot.py sections.py app.py integration.py patterns.py promotion.py recipes.py runtime.py hosted-handoff.py backend-interpreter; do
     rm -f -- "$runtime_dir/$old"
     if [[ "$old" == *.py && -d "$runtime_dir/__pycache__" && ! -L "$runtime_dir/__pycache__" ]]; then
         rm -f -- "$runtime_dir/__pycache__/${old%.py}."*.pyc

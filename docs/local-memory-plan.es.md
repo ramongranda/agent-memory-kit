@@ -184,7 +184,7 @@ La secuencia principal es **P0 → P1 → P2 → P3 → P4**. P5a y P5b pueden e
 
 ### P0 · Un proyecto correcto y una conexión observable
 
-**Archivos** — `install.sh`, `crates/amk-setup/src/main.rs`, `templates/shared-memory-instructions.md`, `tests/installer-smoke.sh`, nuevo `tools/lab/probe.py`.
+**Archivos** — `install.sh`, `crates/amk-setup/src/main.rs`, `templates/shared-memory-instructions.md`, `tests/installer-smoke.sh`, nuevo `crates/amk/examples/lab.rs`.
 
 1. Sustituir el nombre fijo por un marcador único. Validar el nombre y escaparlo como dato. Comprobar la ruta que devuelve `basic-memory project list --local --json` expandiendo `~` y resolviendo rutas reales antes de sembrar el vault. Si hay una discrepancia, fallar sin escribir una nota en la ruta equivocada.
 2. Inspeccionar el registro efectivo de cada cliente por una interfaz estructurada cuando esté disponible. Si los parámetros difieren, presentar una diferencia saneada y preservar ajustes y reglas. Probar un servidor preexistente, dos instalaciones consecutivas, una ruta con espacios y un nombre de proyecto alternativo.
@@ -204,10 +204,10 @@ La secuencia principal es **P0 → P1 → P2 → P3 → P4**. P5a y P5b pueden e
 **Interfaz de reproducción que P0 y P1 deben entregar** — Estos comandos son parte del encargo. Todavía no existen en el checkout de partida.
 
 ```bash
-python3 tools/lab/probe.py --isolated --project atlas-lab --json
-python3 tools/lab/replay.py --suite starter --variant B --seed 41 --out out/B
-python3 tools/lab/replay.py --suite starter --variant C --seed 41 --out out/C
-python3 tools/lab/score.py --baseline out/B --candidate out/C --report out/report.md
+cargo run --locked -p amk --example lab -- probe --project atlas-lab
+cargo run --locked -p amk --example retrieval -- replay --suite starter --variant B --seed 41 --out out/B
+cargo run --locked -p amk --example retrieval -- replay --suite starter --variant C --seed 41 --out out/C
+cargo run --locked -p amk --example retrieval -- score --baseline out/B --candidate out/C --report out/report.md
 ```
 
 Separar el ejecutor del verificador. El ejecutor devuelve por consulta los identificadores de familia, mundo, punto de control, variante y versión del índice, junto con los IDs de los pasajes entregados en orden, estado, tokens, milisegundos y modo degradado. El verificador une esos datos con el oráculo tras cerrar la sesión. Guardar los artefactos de `out/` fuera de Git y fuera de la vista del agente. Registrar el ID de la versión del generador junto a la semilla. Una pareja de casos que falte en una variante es un resultado incompleto y se debe declarar.
