@@ -98,13 +98,18 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     sibling = head.replace(changed["op"], sibling_id).replace(
         changed["text"], "Use sibling format"
     )
+    third_id = str(uuid.uuid4())
     note.write_text(
-        original_note + "\n" + sibling.replace("fixture:01", "fixture:sibling")
+        original_note
+        + "\n"
+        + sibling.replace("fixture:01", "fixture:sibling")
+        + "\n"
+        + head.replace(changed["op"], third_id)
     )
     branches = cli("brief", dict(task="header"))
     detail = branches["conflict_details"]["header"]
     assert detail["reason"] == "competing_revisions"
-    assert detail["revisions"] == sorted([changed["op"], sibling_id])
+    assert detail["revisions"] == sorted([changed["op"], sibling_id, third_id])
     request = dict(
         key="header", checksum=detail["checksum"], revisions=[sibling_id, changed["op"]]
     )
@@ -124,7 +129,48 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
         cli("compare", dict(request, revisions=[sibling_id, "missing"]))["status"]
         == "empty"
     )
+    merge = dict(
+        request,
+        text="Use reviewed format",
+        reason="Compared two consumers",
+        source="fixture:review",
+        op=str(uuid.uuid4()),
+    )
+    other = dict(merge, text="Alternative concurrent decision", op=str(uuid.uuid4()))
+    with ThreadPoolExecutor(2) as pool:
+        writes = list(
+            pool.map(lambda value: cli("resolve-conflict", value), [merge, other])
+        )
+    assert sorted(result["status"] for result in writes) == ["stale", "updated"]
+    winner = merge if writes[0]["status"] == "updated" else other
+    assert cli("resolve-conflict", winner)["status"] == "unchanged"
+    remaining = cli("brief", {"task": "header"})["conflict_details"]["header"]
+    assert remaining["revisions"] == sorted([winner["op"], third_id])
+    final = dict(
+        merge,
+        revisions=remaining["revisions"],
+        checksum=remaining["checksum"],
+        op=str(uuid.uuid4()),
+        text="Use final format",
+    )
+    final_result = json.loads(
+        run([python, ROOT / "eval/mcp_client.py", "resolve-conflict"], final)
+    )
+    assert final_result["status"] == "updated"
+    final_brief = cli("brief", {"task": "header"})
+    assert (
+        final_brief["status"] == "ok"
+        and final_brief["items"][0]["revision"] == final["op"]
+    )
     reviewed = cli("review", dict(key=item["key"]))
+    assert {r["id"] for r in reviewed["revisions"]} == {
+        original["op"],
+        changed["op"],
+        sibling_id,
+        third_id,
+        winner["op"],
+        final["op"],
+    }
     remove = dict(key=item["key"], checksum=reviewed["checksum"])
     assert cli("forget", remove)["status"] == "preview"
     scope = binding["scope"]

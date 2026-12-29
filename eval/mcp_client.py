@@ -17,6 +17,15 @@ async def run():
     params = StdioServerParameters(
         command=sys.executable, args=[str(APP), "mcp"], env=dict(os.environ)
     )
+    if sys.argv[1:] == ["resolve-conflict"]:
+        async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
+            await session.initialize()
+            response = await session.call_tool(
+                "amk_resolve_conflict", json.load(sys.stdin)
+            )
+            assert not response.is_error, response.content
+            print(response.content[0].text)
+        return
     for phase in ("first", "second"):
         async with stdio_client(params) as (r, w), ClientSession(r, w) as s:
             await s.initialize()

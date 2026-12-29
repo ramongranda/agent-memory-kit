@@ -330,6 +330,40 @@ class Memory:
         kind="decision",
         files=(),
     ):
+        return await self._append(
+            key, text, reason, source, op, base, effective, kind, files
+        )
+
+    async def resolve_conflict(
+        self, key, revisions, checksum, text, reason, source, op, files=()
+    ):
+        if (
+            not isinstance(revisions, list)
+            or len(revisions) < 2
+            or not all(isinstance(value, str) and value for value in revisions)
+            or len(set(revisions)) != len(revisions)
+            or not isinstance(checksum, str)
+            or not checksum
+        ):
+            raise ValueError(
+                "distinct reviewed revisions and a comparison checksum required"
+            )
+        return await self._append(
+            key,
+            text,
+            reason,
+            source,
+            op,
+            checksum,
+            None,
+            "decision",
+            files,
+            sorted(revisions),
+        )
+
+    async def _append(
+        self, key, text, reason, source, op, base, effective, kind, files, reviewed=None
+    ):
         op = str(uuid.UUID(op))
         path = decision_path(self.scope, key)
         self.checked(path)
@@ -369,14 +403,23 @@ class Memory:
                         same = (
                             all(r[k] == v for k, v in payload.items())
                             and r.get("effective_input") == effective
+                            and (r["supersedes"] if r.get("resolution") else None)
+                            == reviewed
                         )
                         return {
                             "status": "unchanged" if same else "conflict",
                             "checksum": checksum,
                         }
                 if checksum != base:
-                    return {"status": "conflict", "checksum": checksum}
+                    return {
+                        "status": "stale" if reviewed else "conflict",
+                        "checksum": checksum,
+                    }
                 stamp = now()
+                if reviewed:
+                    current = self.resolve(records, key, stamp, stamp)
+                    if not set(reviewed).issubset(current.get("revisions", [])):
+                        return {"status": "stale", "checksum": checksum}
                 rev = dict(
                     payload,
                     id=op,
@@ -392,18 +435,30 @@ class Memory:
                     ).isoformat()
                     if kind == "handoff"
                     else None,
-                    supersedes=[r["id"] for r in records],
+                    supersedes=reviewed or [r["id"] for r in records],
                 )
+                if reviewed:
+                    rev["resolution"] = True
                 self.resolve([*records, rev], key, rev["valid_from"], stamp)
                 section = f"\n## {op}\n{text}\n\n{reason}\n\n<!-- amk:revision -->\n```json\n{encode(rev)}\n```\n"
                 if checksum:
-                    await call(
-                        "bm_edit",
-                        identifier=path,
-                        command="append",
-                        content=section,
-                        expected_checksum=checksum,
-                    )
+                    try:
+                        await call(
+                            "bm_edit",
+                            identifier=path,
+                            command="append",
+                            content=section,
+                            expected_checksum=checksum,
+                        )
+                    except RuntimeError:
+                        if not reviewed:
+                            raise
+                        latest, updated = await self.read(call, key)
+                        if rev in latest:
+                            return {"status": "unchanged", "checksum": updated}
+                        if updated != checksum:
+                            return {"status": "stale", "checksum": updated}
+                        raise
                 else:
                     await call(
                         "bm_write",

@@ -95,6 +95,8 @@ async def dispatch(mem, command, args):
         )
     if command == "brief":
         return await mem.brief(**args)
+    if command == "resolve-conflict":
+        return await mem.resolve_conflict(**args)
     if command == "record":
         return await mem.record(**args)
     if command == "forget":
@@ -274,6 +276,22 @@ def serve(mem, allow_hosted_handoff=False):
         )
 
     @server.tool
+    async def amk_resolve_conflict(
+        key: str,
+        revisions: list[str],
+        checksum: str,
+        text: str,
+        reason: str,
+        source: str,
+        op: str,
+        files: list[str] | None = None,
+    ):
+        """Append a sourced decision replacing only the reviewed, currently conflicting revisions."""
+        return await mem.resolve_conflict(
+            key, revisions, checksum, text, reason, source, op, files or []
+        )
+
+    @server.tool
     async def amk_record(
         key: str,
         text: str,
@@ -357,6 +375,7 @@ def main():
         "review",
         "expand",
         "compare",
+        "resolve-conflict",
         "forget",
         "propose",
         "recipe",

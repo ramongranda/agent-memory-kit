@@ -51,6 +51,14 @@ printf '%s\n' '{"key":"export-format","revisions":["<first-id>","<second-id>"],"
 
 Codex and Copilot can send the same arguments to `amk_compare`.
 
+To record an explicit resolution, pass the comparison checksum, the IDs you reviewed, a new operation UUID and a sourced decision to `amk resolve-conflict` or `amk_resolve_conflict`. For example:
+
+```bash
+printf '%s\n' '{"key":"export-format","revisions":["<first-id>","<second-id>"],"checksum":"<comparison-checksum>","text":"Use CSV for billing exports.","reason":"The billing importer requires CSV.","source":"docs/billing.md","op":"<operation-uuid>","files":["docs/billing.md"]}' | amk resolve-conflict
+```
+
+The command appends a decision effective now and keeps the original history. It replaces only the named, currently competing revisions. Supply `files` if the new decision depends on repository files. Retry an identical operation with its original UUID. On `stale`, obtain a fresh brief and review the current alternatives. After `updated`, run the brief again: a third alternative can still require review.
+
 Use `amk forget` with the key and checksum for a preview, then include `"apply":true` to remove that key's history. A local marker prevents retries from restoring it. Keep the profile state directory when restoring a vault. Copies kept outside this kit, independent client histories and backups need their own retention policy.
 
 ## Review a recipe
