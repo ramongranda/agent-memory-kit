@@ -1,24 +1,46 @@
 """Optional synthetic task with real Codex and Copilot model sessions in both directions."""
 
+import argparse
+import getpass
 import json
 import os
 import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 import uuid
+import warnings
 from pathlib import Path
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--prompt",
+        action="store_true",
+        help="prompt privately for missing laboratory credentials",
+    )
+    args = parser.parse_args()
+    missing = [
+        name
+        for name in ("codex", "copilot", "amk", "basic-memory", "git")
+        if not shutil.which(name)
+    ]
+    if missing:
+        print("not_run: missing executables: " + ", ".join(missing))
+        return
     key = os.environ.get("AMK_LAB_CODEX_API_KEY")
     token = os.environ.get("AMK_LAB_COPILOT_TOKEN")
-    if (
-        not key
-        or not token
-        or not all(shutil.which(x) for x in ("codex", "copilot", "amk"))
-    ):
-        print("not_run: dedicated lab credentials and both installed clients required")
+    if args.prompt and not (key and token):
+        if not sys.stdin.isatty():
+            parser.error("--prompt requires an interactive terminal")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", getpass.GetPassWarning)
+            key = key or getpass.getpass("OpenAI lab API key: ")
+            token = token or getpass.getpass("GitHub Copilot lab token: ")
+    if not key or not token:
+        print("not_run: dedicated lab credentials required")
         return
     with tempfile.TemporaryDirectory(prefix="amk-hosted-") as tmp:
         home = Path(tmp)

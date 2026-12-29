@@ -129,46 +129,53 @@ async def pilot(home, repo, backend):
                 **args, text=f"Edit `{target}`.", op=str(uuid.uuid4()), base=base
             )
             assert saved["status"] in {"created", "updated"}, saved["status"]
-    mem.active_session = None
-    async with mem.session() as call:
-        mem.active_session = call
-        for n, (key, question, target, marker) in enumerate(TASKS):
-            for variant in ["direct", "amk"] if n % 2 == 0 else ["amk", "direct"]:
-                if variant == "amk":
-                    response = await mem.brief(question)
-                    packets = [row["text"] for row in response["items"]]
-                else:
-                    results = await call(
-                        "bm_search", query=question, mode="text", page_size=5
-                    )
-                    packets = []
-                    for hit in results.get("results", []):
-                        identifier = hit["file_path"].removeprefix(project + "/")
-                        note = await call(
-                            "bm_read", identifier=identifier, max_tokens=350
+    for round_index in range(2):
+        mem.active_session = None
+        async with mem.session() as call:
+            mem.active_session = call
+            for n, (key, question, target, marker) in enumerate(TASKS):
+                for variant in (
+                    ["direct", "amk"]
+                    if (n + round_index) % 2 == 0
+                    else ["amk", "direct"]
+                ):
+                    if variant == "amk":
+                        response = await mem.brief(question)
+                        packets = [row["text"] for row in response["items"]]
+                    else:
+                        results = await call(
+                            "bm_search", query=question, mode="text", page_size=5
                         )
-                        packets.append(note["content"])
-                budget = 1200
-                selected = None
-                for packet in packets:
-                    encoded = packet.encode()
-                    matches = re.findall(
-                        r"Edit `([\w./-]+)`\.", encoded[:budget].decode(errors="ignore")
+                        packets = []
+                        for hit in results.get("results", []):
+                            identifier = hit["file_path"].removeprefix(project + "/")
+                            note = await call(
+                                "bm_read", identifier=identifier, max_tokens=350
+                            )
+                            packets.append(note["content"])
+                    budget = 1200
+                    selected = None
+                    for packet in packets:
+                        encoded = packet.encode()
+                        matches = re.findall(
+                            r"Edit `([\w./-]+)`\.",
+                            encoded[:budget].decode(errors="ignore"),
+                        )
+                        if matches:
+                            selected = matches[-1]
+                            break
+                        budget -= min(budget, len(encoded))
+                    outcomes.append(
+                        dict(
+                            round=round_index + 1,
+                            task=key,
+                            profile=variant,
+                            selected=selected,
+                            verified=selected == target
+                            and marker in (repo / target).read_text(),
+                            obsolete=bool(n % 2 and selected == TASKS[n - 1][2]),
+                        )
                     )
-                    if matches:
-                        selected = matches[-1]
-                        break
-                    budget -= min(budget, len(encoded))
-                outcomes.append(
-                    dict(
-                        task=key,
-                        profile=variant,
-                        selected=selected,
-                        verified=selected == target
-                        and marker in (repo / target).read_text(),
-                        obsolete=bool(n % 2 and selected == TASKS[n - 1][2]),
-                    )
-                )
     return dict(
         checkout=subprocess.check_output(
             ["git", "-C", str(repo), "rev-parse", "HEAD"], text=True

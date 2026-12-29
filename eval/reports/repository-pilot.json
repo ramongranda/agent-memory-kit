@@ -1,8 +1,9 @@
 {
-  "checkout": "a154760a8c9d559f65f3636f797524f797eb0cf6",
+  "checkout": "3f32c326e8487fe1c27ce90d25bb89e4de733e8d",
   "reader": "last visible path in highest ranked matching packet",
   "cases": [
     {
+      "round": 1,
       "task": "renderer",
       "profile": "direct",
       "selected": "amk_runtime/sections.py",
@@ -10,6 +11,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "renderer",
       "profile": "amk",
       "selected": "amk_runtime/sections.py",
@@ -17,6 +19,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "recipes",
       "profile": "amk",
       "selected": "amk_runtime/recipes.py",
@@ -24,6 +27,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "recipes",
       "profile": "direct",
       "selected": "amk_runtime/recipes.py",
@@ -31,6 +35,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "publication",
       "profile": "direct",
       "selected": "amk_runtime/promotion.py",
@@ -38,6 +43,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "publication",
       "profile": "amk",
       "selected": "amk_runtime/promotion.py",
@@ -45,6 +51,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "profiles",
       "profile": "amk",
       "selected": "amk_runtime/integration.py",
@@ -52,6 +59,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "profiles",
       "profile": "direct",
       "selected": "amk_runtime/integration.py",
@@ -59,6 +67,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "installer",
       "profile": "direct",
       "selected": "scripts/install-runtime.sh",
@@ -66,6 +75,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "installer",
       "profile": "amk",
       "selected": "scripts/install-runtime.sh",
@@ -73,6 +83,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "handoff",
       "profile": "amk",
       "selected": "eval/hosted-handoff.py",
@@ -80,6 +91,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "handoff",
       "profile": "direct",
       "selected": "eval/hosted-handoff.py",
@@ -87,6 +99,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "restore",
       "profile": "direct",
       "selected": "eval/portability.py",
@@ -94,6 +107,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "restore",
       "profile": "amk",
       "selected": "eval/portability.py",
@@ -101,6 +115,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "anchors",
       "profile": "amk",
       "selected": "eval/signals.py",
@@ -108,6 +123,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "anchors",
       "profile": "direct",
       "selected": "eval/signals.py",
@@ -115,6 +131,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "timeline",
       "profile": "direct",
       "selected": "eval/temporal.py",
@@ -122,6 +139,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "timeline",
       "profile": "amk",
       "selected": "eval/temporal.py",
@@ -129,6 +147,7 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "continuous",
       "profile": "amk",
       "selected": ".github/workflows/memory-runtime.yml",
@@ -136,8 +155,169 @@
       "obsolete": false
     },
     {
+      "round": 1,
       "task": "continuous",
       "profile": "direct",
+      "selected": ".github/workflows/memory-runtime.yml",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "renderer",
+      "profile": "amk",
+      "selected": "amk_runtime/sections.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "renderer",
+      "profile": "direct",
+      "selected": "amk_runtime/sections.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "recipes",
+      "profile": "direct",
+      "selected": "amk_runtime/recipes.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "recipes",
+      "profile": "amk",
+      "selected": "amk_runtime/recipes.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "publication",
+      "profile": "amk",
+      "selected": "amk_runtime/promotion.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "publication",
+      "profile": "direct",
+      "selected": "amk_runtime/promotion.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "profiles",
+      "profile": "direct",
+      "selected": "amk_runtime/integration.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "profiles",
+      "profile": "amk",
+      "selected": "amk_runtime/integration.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "installer",
+      "profile": "amk",
+      "selected": "scripts/install-runtime.sh",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "installer",
+      "profile": "direct",
+      "selected": "scripts/install-runtime.sh",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "handoff",
+      "profile": "direct",
+      "selected": "eval/hosted-handoff.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "handoff",
+      "profile": "amk",
+      "selected": "eval/hosted-handoff.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "restore",
+      "profile": "amk",
+      "selected": "eval/portability.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "restore",
+      "profile": "direct",
+      "selected": "eval/portability.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "anchors",
+      "profile": "direct",
+      "selected": "eval/signals.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "anchors",
+      "profile": "amk",
+      "selected": "eval/signals.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "timeline",
+      "profile": "amk",
+      "selected": "eval/temporal.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "timeline",
+      "profile": "direct",
+      "selected": "eval/temporal.py",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "continuous",
+      "profile": "direct",
+      "selected": ".github/workflows/memory-runtime.yml",
+      "verified": true,
+      "obsolete": false
+    },
+    {
+      "round": 2,
+      "task": "continuous",
+      "profile": "amk",
       "selected": ".github/workflows/memory-runtime.yml",
       "verified": true,
       "obsolete": false
