@@ -17,12 +17,13 @@ async def run():
     params = StdioServerParameters(
         command=sys.executable, args=[str(APP), "mcp"], env=dict(os.environ)
     )
-    if sys.argv[1:] == ["resolve-conflict"]:
+    if sys.argv[1:] in (["record"], ["resolve-conflict"]):
+        tool = {"record": "amk_record", "resolve-conflict": "amk_resolve_conflict"}[
+            sys.argv[1]
+        ]
         async with stdio_client(params) as (r, w), ClientSession(r, w) as session:
             await session.initialize()
-            response = await session.call_tool(
-                "amk_resolve_conflict", json.load(sys.stdin)
-            )
+            response = await session.call_tool(tool, json.load(sys.stdin))
             assert not response.is_error, response.content
             print(response.content[0].text)
         return

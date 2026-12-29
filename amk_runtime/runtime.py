@@ -416,10 +416,17 @@ class Memory:
                         "checksum": checksum,
                     }
                 stamp = now()
-                if reviewed:
+                if records:
                     current = self.resolve(records, key, stamp, stamp)
-                    if not set(reviewed).issubset(current.get("revisions", [])):
+                    competing = current.get("revisions", [])
+                    if reviewed and not set(reviewed).issubset(competing):
                         return {"status": "stale", "checksum": checksum}
+                    if competing and not reviewed:
+                        return {
+                            "status": "conflict",
+                            "revisions": competing,
+                            "checksum": checksum,
+                        }
                 rev = dict(
                     payload,
                     id=op,

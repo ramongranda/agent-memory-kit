@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     )
     compact = cli("brief", dict(task="header", budget=128))
     assert compact["conflicts"] == ["header"] and "conflict_details" not in compact
-    # Model two applicable revisions in the isolated Markdown history.
+    # Model three applicable revisions in the isolated Markdown history.
     note = vault / updated["path"]
     original_note = note.read_text()
     head = original_note[original_note.rindex("## " + changed["op"]) :]
@@ -110,6 +110,20 @@ with tempfile.TemporaryDirectory(prefix="amk-runtime-") as tmp:
     detail = branches["conflict_details"]["header"]
     assert detail["reason"] == "competing_revisions"
     assert detail["revisions"] == sorted([changed["op"], sibling_id, third_id])
+    history = note.read_bytes()
+    ordinary = dict(changed, base=detail["checksum"], op=str(uuid.uuid4()))
+    blocked = cli("record", ordinary)
+    assert blocked == {
+        "status": "conflict",
+        "revisions": detail["revisions"],
+        "checksum": detail["checksum"],
+    }
+    retroactive = dict(ordinary, effective="2021-01-01T00:00:00Z")
+    assert (
+        json.loads(run([python, ROOT / "eval/mcp_client.py", "record"], retroactive))
+        == blocked
+    )
+    assert note.read_bytes() == history
     request = dict(
         key="header", checksum=detail["checksum"], revisions=[sibling_id, changed["op"]]
     )
