@@ -31,6 +31,10 @@ if [[ $stage == backup ]]; then
   exit
 fi
 
+# Import into a new vault. The installer seeds its own project with a policy note.
+project=restored-project
+mkdir "$tmp/import"
+basic-memory project add "$project" "$tmp/import" --local
 amk restore "$snapshot" --project "$project" | jq -e '.status == "preview" and .new_files > 0'
 amk restore "$snapshot" --project "$project" --apply | jq -e '.status == "restored" and .new_files > 0'
 amk restore "$snapshot" --project "$project" --apply | jq -e '.status == "restored" and .new_files == 0'
