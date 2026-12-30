@@ -156,6 +156,18 @@ For another dedicated pair, run `amk web-handoff --profiles /absolute/path/to/pa
 
 For the independent broker-backed handoff, enroll the two dedicated credentials as described above. For a one-time key-based run, `cargo run --locked -p amk --bin amk-handoff -- --prompt` accepts them privately.
 
+### Evaluate cross-client corrections after restore
+
+From a source installation with Rust and authenticated pilot profiles, run the paired evaluation with an explicit model ID supported by each account:
+
+```bash
+amk correction-eval "$CODEX_MODEL" "$COPILOT_MODEL" > correction-results.jsonl
+```
+
+For a Copilot model available only through default routing, pass `default:MODEL_ID`; the harness checks the effective model in each call’s usage report. Pass `--profiles DIR` after the model IDs to select a different profile pair. Each direction runs three trials. The reader first gets an empty vault. Then the writer records a random packet prefix and corrects it through MCP. The harness backs up the source, restores to another project, and asks the same reader model in a new session to implement the same task from the same Git commit. Each reader returns a Rust constant declaration. The harness applies it to the checkout, compiles the encoder, and compares the emitted packet bytes with the corrected value.
+
+Each JSONL row reports the models, fixture commit, functional result, traced lookup and elapsed reader time for each condition. The baseline runs before the expected value exists. Its score is reported independently. Acceptance requires a traced lookup in both conditions and a passing restored implementation in all six trials. Setup or provider errors stop the run and preserve completed rows. Hosted calls use the selected accounts. The default `amk web-handoff` remains the shorter connectivity test.
+
 ## Field pilot and search diagnostics
 
 To observe one repository for seven days, bind the repository to the scoped runtime and use the installed CLI. From within that repository you can omit `--repo`. Record outcomes only after a genuine task provides evidence for them.

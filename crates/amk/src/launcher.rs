@@ -127,7 +127,18 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
                 .args(rest)
                 .exec()
         }
-        Some((action, rest)) if action == "web-handoff" => {
+        Some((action, rest)) if action == "web-handoff" || action == "correction-eval" => {
+            let (rest, models) = if action == "correction-eval" {
+                let [codex, copilot, rest @ ..] = rest else {
+                    return Err(
+                        "usage: amk correction-eval CODEX_MODEL COPILOT_MODEL [--profiles DIR]"
+                            .into(),
+                    );
+                };
+                (rest, Some((codex, copilot)))
+            } else {
+                (rest, None)
+            };
             let profiles = match rest {
                 [] => std::env::var_os("XDG_CONFIG_HOME")
                     .map(PathBuf::from)
@@ -137,13 +148,21 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
                 [flag, path] if flag == "--profiles" => PathBuf::from(path),
                 _ => return Err("usage: amk web-handoff [--profiles DIR]".into()),
             };
-            Command::new(runtime.join("amk-handoff"))
-                .arg("--web-profiles")
-                .arg(profiles)
-                .exec()
+            let mut command = Command::new(runtime.join("amk-handoff"));
+            command.arg("--web-profiles").arg(profiles);
+            if let Some((codex, copilot)) = models {
+                command.args([
+                    "--correction-eval",
+                    "--codex-model",
+                    codex,
+                    "--copilot-model",
+                    copilot,
+                ]);
+            }
+            command.exec()
         }
         _ => {
-            let usage="amk [--repo DIR] <backup|restore|bind|brief|record|review|compare|expand|timeline|resolve-conflict|regressions|inspect|inventory|forget|propose|recipe|patterns|draft-skill|stage-global|publish-global|doctor|client-profile|mcp|pilot|credentials|web-handoff>";
+            let usage="amk [--repo DIR] <backup|restore|bind|brief|record|review|compare|expand|timeline|resolve-conflict|regressions|inspect|inventory|forget|propose|recipe|patterns|draft-skill|stage-global|publish-global|doctor|client-profile|mcp|pilot|credentials|web-handoff|correction-eval>";
             if tail.is_empty() || matches!(tail[0].as_str(), "--help" | "-h") {
                 println!("{usage}");
                 return Ok(());

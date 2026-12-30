@@ -1,4 +1,6 @@
 //! Exercise two independent hosted clients with a disposable repository and vault.
+#[path = "handoff/correction_eval.rs"]
+mod correction_eval;
 use anyhow::{bail, ensure, Context, Result};
 use clap::Parser;
 use serde_json::{json, Value};
@@ -17,6 +19,12 @@ use zeroize::Zeroizing;
 struct Args {
     #[arg(long,conflicts_with_all=["prompt","credential_stdin"])]
     web_profiles: Option<PathBuf>,
+    #[arg(long, requires_all = ["web_profiles","codex_model","copilot_model"])]
+    correction_eval: bool,
+    #[arg(long, requires = "correction_eval")]
+    codex_model: Option<String>,
+    #[arg(long, requires = "correction_eval")]
+    copilot_model: Option<String>,
     #[arg(long, conflicts_with = "credential_stdin")]
     prompt: bool,
     #[arg(long, hide = true)]
@@ -68,25 +76,46 @@ impl Lab {
     }
     async fn agent(&self, client: &str, prompt: &str, server: &Value, env: &Env) -> Result<String> {
         if client == "copilot" {
-            return self
-                .run(
-                    client,
-                    &[
-                        "-p",
-                        &prompt.replace("agent-memory-kit", "lab-handoff"),
-                        "--no-ask-user",
-                        "--no-auto-update",
-                        "--disable-builtin-mcps",
-                        "--disable-mcp-server",
-                        "agent-memory-kit",
-                        "--additional-mcp-config",
-                        &json!({"mcpServers":{"lab-handoff":server}}).to_string(),
-                        "--allow-tool=lab-handoff",
-                    ],
-                    env,
-                    None,
-                )
-                .await;
+            let config = json!({"mcpServers":{"lab-handoff":server}}).to_string();
+            let prompt = prompt.replace("agent-memory-kit", "lab-handoff");
+            let mut opts = vec![
+                "-p",
+                &prompt,
+                "--no-ask-user",
+                "--no-auto-update",
+                "--disable-builtin-mcps",
+                "--disable-mcp-server",
+                "agent-memory-kit",
+                "--additional-mcp-config",
+                &config,
+                "--allow-tool=lab-handoff",
+            ];
+            if let Some(model) = env.get("AMK_EVAL_MODEL") {
+                let usage = tempfile::NamedTempFile::new()?;
+                let expected = model.strip_prefix("default:").unwrap_or(model);
+                if !model.starts_with("default:") {
+                    opts.extend(["--model", model]);
+                }
+                opts.extend([
+                    "--silent",
+                    "--no-custom-instructions",
+                    "--usage-output-file",
+                    usage.path().to_str().context("usage path")?,
+                ]);
+                let response = self.run(client, &opts, env, None).await?;
+                let stats: Value = serde_json::from_slice(&fs::read(usage.path())?)?;
+                ensure!(
+                    stats["currentModel"] == expected
+                        && stats["modelMetrics"]
+                            .as_object()
+                            .is_some_and(
+                                |models| models.len() == 1 && models.contains_key(expected)
+                            ),
+                    "Copilot used a different model than requested"
+                );
+                return Ok(response);
+            }
+            return self.run(client, &opts, env, None).await;
         }
         let mut opts = vec![
             "exec".into(),
@@ -126,6 +155,9 @@ impl Lab {
             ),
         ] {
             opts.extend(["-c".into(), format!("{k}={v}")]);
+        }
+        if let Some(model) = env.get("AMK_EVAL_MODEL") {
+            opts.extend(["--model".into(), model.clone()]);
         }
         opts.push(prompt.into());
         self.run(
@@ -281,6 +313,11 @@ async fn exercise(args: Args) -> Result<()> {
     }
     let server = json!({"command":proxy.join("amk"),"args":["--repo",lab.repo,"mcp"],"type":"stdio","tools":["amk_brief","amk_record"],"env":{"HOME":home}});
     let calls = proxy.join("calls");
+    if args.correction_eval {
+        codex.insert("AMK_EVAL_MODEL".into(), args.codex_model.unwrap());
+        copilot.insert("AMK_EVAL_MODEL".into(), args.copilot_model.unwrap());
+        return correction_eval::run(&lab, &server, &calls, &codex, &copilot).await;
+    }
     for (writer, reader, we, re) in [
         ("codex", "copilot", &codex, &copilot),
         ("copilot", "codex", &copilot, &codex),
