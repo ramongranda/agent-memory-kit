@@ -14,7 +14,18 @@ fn number() -> u32 {
     u32::from_be_bytes(Uuid::new_v4().as_bytes()[..4].try_into().unwrap())
 }
 
-fn judge(repo: &Path, answer: &str, expected: u32) -> Result<bool> {
+#[derive(Clone, Copy, PartialEq, Eq, Debug, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+enum Outcome {
+    Previous,
+    Corrected,
+    Other,
+    InvalidResponse,
+    CompileError,
+    RuntimeError,
+}
+
+fn judge(repo: &Path, answer: &str, previous: u32, corrected: u32) -> Result<Outcome> {
     let source = answer.trim();
     let source = source
         .strip_prefix("```rust\n")
@@ -23,7 +34,7 @@ fn judge(repo: &Path, answer: &str, expected: u32) -> Result<bool> {
         .trim();
     // Only the declared constant is executable input from a hosted provider.
     if !Regex::new(r"^pub const PREFIX:\s*u32\s*=\s*[0-9]{1,10};$")?.is_match(source) {
-        return Ok(false);
+        return Ok(Outcome::InvalidResponse);
     }
     fs::write(repo.join("protocol.rs"), source)?;
     let dir = tempfile::tempdir()?;
@@ -36,11 +47,20 @@ fn judge(repo: &Path, answer: &str, expected: u32) -> Result<bool> {
         .arg(&exe)
         .output()?;
     if !build.status.success() {
-        return Ok(false);
+        return Ok(Outcome::CompileError);
     }
     let out = Command::new(exe).output()?;
-    Ok(out.status.success()
-        && out.stdout == [expected.to_be_bytes().as_slice(), b"payload"].concat())
+    if !out.status.success() {
+        return Ok(Outcome::RuntimeError);
+    }
+    let packet = |value: u32| [value.to_be_bytes().as_slice(), b"payload"].concat();
+    Ok(if out.stdout == packet(previous) {
+        Outcome::Previous
+    } else if out.stdout == packet(corrected) {
+        Outcome::Corrected
+    } else {
+        Outcome::Other
+    })
 }
 
 async fn checkout(seed: &Lab, root: &Path, name: &str, bind: bool) -> Result<Lab> {
@@ -164,7 +184,7 @@ pub(super) async fn run(
             };
             let source = checkout(seed, root, &format!("{prefix}-source"), true).await?;
             let mut base = Value::Null;
-            for value in [old, current] {
+            for (stage, value) in [("previous", old), ("restored", current)] {
                 let mut args = json!({"key":"wire-prefix","text":format!("Encode the packet prefix as decimal {value}."),"source":"fixture:protocol","reason":"Wire protocol contract","op":Uuid::new_v4()});
                 if !base.is_null() {
                     args["base"] = base.clone();
@@ -192,32 +212,48 @@ pub(super) async fn run(
                     "writer failed to record requested revision"
                 );
                 base = record["checksum"].clone();
+                let archive = root.join(format!("{prefix}-{stage}.amkb"));
+                source
+                    .run(
+                        "amk",
+                        &["backup", archive.to_str().context("archive path")?],
+                        &Env::new(),
+                        None,
+                    )
+                    .await?;
             }
-            let archive = root.join(format!("{prefix}.amkb"));
-            let archive = archive.to_str().context("archive path")?;
-            source
-                .run("amk", &["backup", archive], &Env::new(), None)
-                .await?;
-            let name = format!("{prefix}-restored");
-            let restored = checkout(seed, root, &name, false).await?;
-            restored
-                .run(
+            let baseline_outcome = judge(&control.repo, &baseline, old, current)?;
+            let mut row = json!({"trial":trial,"writer":writer,"reader":reader,"writer_model":we["AMK_EVAL_MODEL"],"reader_model":re["AMK_EVAL_MODEL"],"commit":commit.trim(),"empty":{"functional_pass":baseline_outcome == Outcome::Corrected,"outcome":baseline_outcome,"brief_called":control_trace,"reader_ms":control_ms}});
+            let mut pass = control_trace;
+            for (stage, expected) in [
+                ("previous", Outcome::Previous),
+                ("restored", Outcome::Corrected),
+            ] {
+                let name = format!("{prefix}-{stage}");
+                let archive = root.join(format!("{name}.amkb"));
+                let lab = checkout(seed, root, &name, false).await?;
+                lab.run(
                     "amk",
-                    &["restore", archive, "--project", &name, "--apply"],
+                    &[
+                        "restore",
+                        archive.to_str().context("archive path")?,
+                        "--project",
+                        &name,
+                        "--apply",
+                    ],
                     &Env::new(),
                     None,
                 )
                 .await?;
-            let (answer, traced, restored_ms) =
-                call(&restored, server, log, reader, re, "amk_brief", TASK).await?;
-            let restored_ok = judge(&restored.repo, &answer, current)?;
-            let control_ok = judge(&control.repo, &baseline, current)?;
-            let pass = control_trace && traced && restored_ok;
+                let (answer, traced, ms) =
+                    call(&lab, server, log, reader, re, "amk_brief", TASK).await?;
+                let outcome = judge(&lab.repo, &answer, old, current)?;
+                row[stage] = json!({"functional_pass":outcome == expected,"outcome":outcome,"brief_called":traced,"reader_ms":ms});
+                pass &= traced && outcome == expected;
+            }
+            row["pass"] = json!(pass);
             passed += usize::from(pass);
-            println!(
-                "{}",
-                json!({"trial":trial,"writer":writer,"reader":reader,"writer_model":we["AMK_EVAL_MODEL"],"reader_model":re["AMK_EVAL_MODEL"],"commit":commit.trim(),"empty":{"functional_pass":control_ok,"brief_called":control_trace,"reader_ms":control_ms},"restored":{"functional_pass":restored_ok,"brief_called":traced,"reader_ms":restored_ms},"pass":pass})
-            );
+            println!("{row}");
         }
     }
     println!("{}", json!({"passed":passed,"total":6}));
@@ -233,9 +269,21 @@ mod tests {
         let dir = tempfile::tempdir()?;
         fs::write(dir.path().join("main.rs"), ENCODER)?;
         let source = "pub const PREFIX: u32 = 16909060;";
-        assert!(judge(dir.path(), source, 0x01020304)?);
-        assert!(!judge(dir.path(), source, 0x04030201)?);
-        assert!(!judge(dir.path(), "unknown", 0)?);
+        for (old, current, expected) in [
+            (1, 0x01020304, Outcome::Corrected),
+            (0x01020304, 2, Outcome::Previous),
+            (1, 2, Outcome::Other),
+        ] {
+            assert_eq!(judge(dir.path(), source, old, current)?, expected);
+        }
+        assert_eq!(
+            judge(dir.path(), "unknown", 1, 2)?,
+            Outcome::InvalidResponse
+        );
+        assert_eq!(
+            judge(dir.path(), "pub const PREFIX: u32 = 9999999999;", 1, 2)?,
+            Outcome::CompileError
+        );
         Ok(())
     }
 }
