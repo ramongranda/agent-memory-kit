@@ -37,6 +37,16 @@ amk restore "$HOME/project.amkb" --apply
 amk doctor
 ```
 
+For a transfer to a differently named project, you can register an empty destination vault before the preview:
+
+```bash
+mkdir "$HOME/Obsidian/RecoveredMemory"
+basic-memory project add recovered "$HOME/Obsidian/RecoveredMemory" --local
+amk restore "$HOME/project.amkb" --project recovered
+```
+
+Use the same project name for apply. The installer seeds its own vault with `Global/Agent Memory Policy.md`. Its project-specific permalink can cause a conflict if you restore into that vault under a different project name.
+
 The first command verifies the archive and previews additions, identical files, suppressed notes and conflicts without changing the vault or binding the checkout. Use `--project NAME` on both restore commands to select a different local project. An unbound checkout receives the original scope UUID and default retrieval settings. An existing binding must already match the destination project, vault and scope. Explicit shared-note permissions and local retrieval settings belong to each machine.
 
 A snapshot includes **all visible Markdown notes in the bound Basic Memory vault**, the source checkout's scope UUID, published evidence manifests and the user's opaque AMK deletion markers. It omits symlinks, hidden paths, attachments, drafts, credentials stores, agent profiles and search databases. A recognized credential pattern in a note blocks backup and identifies the file. Review notes for private information before transferring the archive. Keep external editors and direct Basic Memory writers idle during a transfer.
