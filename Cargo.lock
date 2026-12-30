@@ -50,6 +50,7 @@ dependencies = [
  "regex",
  "rmcp",
  "rpassword",
+ "rusqlite",
  "rustix",
  "serde",
  "serde_json",

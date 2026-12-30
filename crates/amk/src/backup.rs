@@ -319,6 +319,38 @@ fn create(repo: &Path, path: &Path) -> Result<Value> {
     )
 }
 
+// Basic Memory 1.1.0 keeps both the input and final hashes when indexing rewrites
+// frontmatter. If the local index cannot attest to both byte strings, keep the conflict.
+fn rewrite_index() -> Option<rusqlite::Connection> {
+    let dir = std::env::var_os("BASIC_MEMORY_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("XDG_CONFIG_HOME").map(|p| PathBuf::from(p).join("basic-memory"))
+        })
+        .or_else(|| std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".basic-memory")))?;
+    rusqlite::Connection::open_with_flags(
+        dir.join("memory.db"),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .ok()
+}
+
+fn indexed_rewrite(
+    db: &rusqlite::Connection,
+    vault: &Path,
+    name: &str,
+    before: &[u8],
+    after: &[u8],
+) -> bool {
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM entity e JOIN project p ON e.project_id=p.id
+        WHERE p.path=?1 AND e.file_path=?2 AND e.sync_checksum=?3 AND e.checksum=?4)",
+        rusqlite::params![vault.to_str(), name, hash(before), hash(after)],
+        |row| row.get(0),
+    )
+    .unwrap_or(false)
+}
+
 #[derive(Default)]
 struct Plan {
     files: Vec<(PathBuf, Vec<u8>)>,
@@ -333,6 +365,7 @@ impl Plan {
         name: &str,
         body: Vec<u8>,
         json_manifest: bool,
+        index: Option<&rusqlite::Connection>,
     ) -> Result<()> {
         let path = match checked(root, name) {
             Ok(p) => p,
@@ -349,6 +382,7 @@ impl Plan {
                         == Some(serde_json::from_slice(&body)?)
                 } else {
                     existing == body
+                        || index.is_some_and(|db| indexed_rewrite(db, root, name, &body, &existing))
                 };
                 if equal {
                     self.unchanged += 1
@@ -373,12 +407,12 @@ fn plan(src: &Source, archive: &Snapshot) -> Result<Plan> {
     let mut forgotten = markers(src)?;
     forgotten.extend(archive.forgotten.iter().cloned());
     for id in &archive.forgotten {
-        plan.consider(&src.state, &format!("forgotten-{id}"), vec![], false)?;
+        plan.consider(&src.state, &format!("forgotten-{id}"), vec![], false, None)?;
     }
     let dir = publication_dir(src)?;
     for (name, p) in &archive.publications {
         if !p.sources.iter().any(|e| forgotten.contains(&e.marker)) {
-            plan.consider(&dir, name, serde_json::to_vec(p)?, true)?;
+            plan.consider(&dir, name, serde_json::to_vec(p)?, true, None)?;
         }
     }
     let mut derived = publications(src)?;
@@ -391,11 +425,18 @@ fn plan(src: &Source, archive: &Snapshot) -> Result<Plan> {
         }
         Ok(())
     })?;
+    let index = rewrite_index();
     for (name, body) in &archive.notes {
         if suppressed(name, body, &derived, &forgotten)? {
             plan.suppressed += 1;
         } else {
-            plan.consider(&src.vault, name, body.as_bytes().to_vec(), false)?;
+            plan.consider(
+                &src.vault,
+                name,
+                body.as_bytes().to_vec(),
+                false,
+                index.as_ref(),
+            )?;
         }
     }
     Ok(plan)

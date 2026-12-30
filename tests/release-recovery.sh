@@ -27,6 +27,7 @@ if [[ $stage == backup ]]; then
   record retained "$marker" | jq -e '.status == "created"'
   checksum=$(record retired "Retired fixture" | jq -er 'select(.status == "created").checksum')
   jq -nc --arg sum "$checksum" '{key:"retired",checksum:$sum,apply:true}' | amk forget | jq -e '.status == "deleted"'
+  printf "Fresh Markdown fixture\n" > "$tmp/vault/fresh.md"
   amk backup "$snapshot" | jq -e '.status == "created" and .markers >= 1'
   exit
 fi
@@ -59,6 +60,14 @@ amk restore "$snapshot" --project "$project" | jq -e '.status == "preview" and .
 amk restore "$snapshot" --project "$project" --apply | jq -e '.status == "restored" and .new_files > 0'
 amk restore "$snapshot" --project "$project" --apply | jq -e '.status == "restored" and .new_files == 0'
 echo '{"key":"retired"}' | amk review | jq -e '.status == "empty"'
+printf "Edited after indexing\n" >> "$tmp/import/fresh.md"
+amk restore "$snapshot" --project "$project" | jq -e '.status == "conflict" and .conflicts == ["fresh.md"]'
+cp "$tmp/import/fresh.md" "$tmp/edited.md"
+if amk restore "$snapshot" --project "$project" --apply; then
+  echo "Restore unexpectedly accepted a post-index edit" >&2
+  exit 1
+fi
+cmp "$tmp/edited.md" "$tmp/import/fresh.md"
 
 coproc SERVER { amk mcp; }
 send() { printf '%s\n' "$1" >&"${SERVER[1]}"; }
