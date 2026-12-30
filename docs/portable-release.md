@@ -7,7 +7,7 @@ Use this package on Ubuntu 24.04 LTS x86_64 or a compatible newer Ubuntu system.
 Download the archive and its matching checksum from the same GitHub release. In the directory containing both downloads, run:
 
 ```bash
-version=v0.2.0
+version=v0.2.1
 archive="agent-memory-kit-$version-ubuntu-x86_64.tar.gz"
 sha256sum -c "$archive.sha256"
 tar -xzf "$archive"
