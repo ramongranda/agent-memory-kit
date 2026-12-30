@@ -27,9 +27,6 @@ if [[ $stage == backup ]]; then
   record retained "$marker" | jq -e '.status == "created"'
   checksum=$(record retired "Retired fixture" | jq -er 'select(.status == "created").checksum')
   jq -nc --arg sum "$checksum" '{key:"retired",checksum:$sum,apply:true}' | amk forget | jq -e '.status == "deleted"'
-  mkdir -p "$tmp/vault/Projects/recovery"
-  printf "Original decision\n" > "$tmp/vault/Projects/recovery/decision.md"
-  printf "Companion note\n" > "$tmp/vault/Projects/recovery/companion.md"
   amk backup "$snapshot" | jq -e '.status == "created" and .markers >= 1'
   exit
 fi
@@ -37,8 +34,8 @@ fi
 # Simulate a later edit by a second agent in a different checkout.
 (
   vault="$tmp/occupied"
-  conflict="Projects/recovery/decision.md"
-  mkdir -p "$vault/Projects/recovery"
+  conflict="Global/Agent Memory Policy.md"
+  mkdir -p "$vault/Global"
   basic-memory project add occupied "$vault" --local
   printf "Revised decision by the destination agent\n" > "$vault/$conflict"
   cp -a "$vault" "$tmp/before"
