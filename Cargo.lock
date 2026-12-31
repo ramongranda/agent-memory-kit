@@ -66,8 +66,8 @@ dependencies = [
 name = "amk-credentials"
 version = "0.1.0"
 dependencies = [
+ "amk-vault",
  "rpassword",
- "secret-service",
  "serde_json",
  "zeroize",
 ]

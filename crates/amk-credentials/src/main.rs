@@ -1,7 +1,5 @@
 //! Run fixed lab operations using credentials stored in the user's Secret Service.
-use secret_service::blocking::{Collection, Item, SecretService};
-use secret_service::EncryptionType;
-use std::collections::HashMap;
+use amk_vault::linux::{with_keyring, Keyring};
 use std::io::{self, IsTerminal, Write};
 use std::process::{Command, Stdio};
 use zeroize::Zeroizing;
@@ -10,39 +8,15 @@ const PROVIDERS: [&str; 2] = ["openai", "copilot"];
 const USAGE: &str = "amk credentials status | enroll <openai|copilot> | forget <openai|copilot> | run hosted-handoff";
 type Result<T> = std::result::Result<T, &'static str>;
 
-fn attributes(provider: &str) -> HashMap<&str, &str> {
-    HashMap::from([
-        ("application", "agent-memory-kit"),
-        ("purpose", "hosted-handoff"),
-        ("provider", provider),
-    ])
-}
-
-fn item<'a>(collection: &'a Collection<'a>, provider: &str) -> Result<Option<Item<'a>>> {
-    let mut items = collection
-        .search_items(attributes(provider))
-        .map_err(|_| "keyring search failed")?;
-    if items.len() > 1 {
-        return Err("duplicate credential entries; inspect the desktop keyring");
-    }
-    Ok(items.pop())
-}
-
-fn credential(collection: &Collection, provider: &str) -> Result<Zeroizing<String>> {
-    let entry = item(collection, provider)?
-        .ok_or("credential missing; use enroll in a private terminal")?;
-    if entry.is_locked().map_err(|_| "keyring unavailable")? {
-        return Err("unlock your desktop keyring");
-    }
-    let bytes = entry.get_secret().map_err(|_| "credential unavailable")?;
-    String::from_utf8(bytes)
-        .map(Zeroizing::new)
-        .map_err(|_| "credential is not text")
-}
-
-fn handoff(collection: &Collection) -> Result<()> {
-    let openai = credential(collection, "openai")?;
-    let copilot = credential(collection, "copilot")?;
+fn handoff(keyring: &Keyring) -> Result<()> {
+    let credential = |provider| {
+        keyring
+            .hosted(provider)?
+            .load()?
+            .ok_or("credential missing; use enroll in a private terminal")
+    };
+    let openai = credential("openai")?;
+    let copilot = credential("copilot")?;
     let script = std::env::current_exe()
         .map_err(|_| "installation unavailable")?
         .with_file_name("amk-handoff");
@@ -83,79 +57,57 @@ fn execute(args: &[String]) -> Result<()> {
     {
         return Err(USAGE);
     }
-    let service = SecretService::connect(EncryptionType::Dh)
-        .map_err(|_| "desktop Secret Service unavailable")?;
-    let collection = service
-        .get_default_collection()
-        .map_err(|_| "persistent default keyring unavailable")?;
-    if let Ok(session) = service.get_collection_by_alias("session") {
-        if session.collection_path == collection.collection_path {
-            return Err("select a persistent desktop keyring as the default collection");
-        }
-    }
-    if collection.is_locked().map_err(|_| "keyring unavailable")? {
-        return Err("unlock the default desktop keyring");
-    }
-    match command {
-        "status" => {
-            for provider in PROVIDERS {
-                let state = match item(&collection, provider)? {
-                    None => "missing",
-                    Some(entry) if entry.is_locked().map_err(|_| "keyring unavailable")? => {
-                        "locked"
-                    }
-                    Some(_) => "configured",
-                };
-                println!("{provider}: {state}");
+    with_keyring(|keyring| {
+        match command {
+            "status" => {
+                for provider in PROVIDERS {
+                    let state = keyring.hosted(provider)?.status()?;
+                    println!("{provider}: {state}");
+                }
             }
-        }
-        "run" => handoff(&collection)?,
-        "enroll" => {
-            if !io::stdin().is_terminal() {
-                return Err("enrollment requires a private interactive terminal");
-            }
-            let secret = Zeroizing::new(
-                rpassword::prompt_password(format!("Enter the {target} lab credential (hidden): "))
-                    .map_err(|_| "private prompt unavailable")?,
-            );
-            if secret.trim().is_empty()
-                || secret.len() > 16 * 1024
-                || secret.chars().any(char::is_control)
-            {
-                return Err("invalid credential");
-            }
-            collection
-                .create_item(
-                    &format!("Agent Memory Kit · {target} lab"),
-                    attributes(target),
-                    secret.as_bytes(),
-                    true,
-                    "text/plain",
-                )
-                .map_err(|_| "could not store credential")?;
-            println!("{target}: configured");
-        }
-        "forget" => {
-            if let Some(entry) = item(&collection, target)? {
+            "run" => handoff(keyring)?,
+            "enroll" => {
                 if !io::stdin().is_terminal() {
-                    return Err("removal requires an interactive terminal");
+                    return Err("enrollment requires a private interactive terminal");
                 }
-                print!("Type {target} to remove this lab credential: ");
-                io::stdout().flush().map_err(|_| "terminal unavailable")?;
-                let mut answer = String::new();
-                io::stdin()
-                    .read_line(&mut answer)
-                    .map_err(|_| "terminal unavailable")?;
-                if answer.trim() != target {
-                    return Err("cancelled");
+                let secret = Zeroizing::new(
+                    rpassword::prompt_password(format!(
+                        "Enter the {target} lab credential (hidden): "
+                    ))
+                    .map_err(|_| "private prompt unavailable")?,
+                );
+                if secret.trim().is_empty()
+                    || secret.len() > 16 * 1024
+                    || secret.chars().any(char::is_control)
+                {
+                    return Err("invalid credential");
                 }
-                entry.delete().map_err(|_| "could not remove credential")?;
+                keyring.hosted(target)?.save(&secret)?;
+                println!("{target}: configured");
             }
-            println!("{target}: missing");
+            "forget" => {
+                let entry = keyring.hosted(target)?;
+                if entry.status()? != "missing" {
+                    if !io::stdin().is_terminal() {
+                        return Err("removal requires an interactive terminal");
+                    }
+                    print!("Type {target} to remove this lab credential: ");
+                    io::stdout().flush().map_err(|_| "terminal unavailable")?;
+                    let mut answer = String::new();
+                    io::stdin()
+                        .read_line(&mut answer)
+                        .map_err(|_| "terminal unavailable")?;
+                    if answer.trim() != target {
+                        return Err("cancelled");
+                    }
+                    entry.remove()?;
+                }
+                println!("{target}: missing");
+            }
+            _ => return Err(USAGE),
         }
-        _ => return Err(USAGE),
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 fn main() {

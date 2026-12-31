@@ -56,58 +56,7 @@ enum Action<'a> {
 }
 
 #[cfg(target_os = "linux")]
-impl Entry {
-    fn apply(&self, action: Action) -> Result<Option<Secret>> {
-        use secret_service::{blocking::SecretService, EncryptionType};
-        const ERROR: &str = "persistent desktop keyring unavailable";
-        let service = SecretService::connect(EncryptionType::Dh).map_err(|_| ERROR)?;
-        let store = service.get_default_collection().map_err(|_| ERROR)?;
-        if store.is_locked().map_err(|_| ERROR)?
-            || service
-                .get_collection_by_alias("session")
-                .is_ok_and(|s| s.collection_path == store.collection_path)
-        {
-            return Err(ERROR);
-        }
-        let attributes = std::collections::HashMap::from([
-            ("application", "agent-memory-kit"),
-            ("purpose", "vault-v1"),
-            ("id", self.0.as_str()),
-        ]);
-        let mut entries = store.search_items(attributes.clone()).map_err(|_| ERROR)?;
-        if entries.len() > 1 {
-            return Err("ambiguous credential");
-        }
-        let entry = entries.pop();
-        if let Some(item) = &entry {
-            if item.is_locked().map_err(|_| ERROR)? {
-                return Err(ERROR);
-            }
-        }
-        match (action, entry) {
-            (Action::Read, Some(item)) => {
-                let bytes = Zeroizing::new(item.get_secret().map_err(|_| ERROR)?);
-                return Ok(Some(Zeroizing::new(
-                    std::str::from_utf8(&bytes).map_err(|_| ERROR)?.to_owned(),
-                )));
-            }
-            (Action::Write(value), _) => {
-                store
-                    .create_item(
-                        &format!("AMK · {}", &self.0[..12]),
-                        attributes,
-                        value.as_bytes(),
-                        true,
-                        "text/plain",
-                    )
-                    .map_err(|_| ERROR)?;
-            }
-            (Action::Delete, Some(item)) => item.delete().map_err(|_| ERROR)?,
-            _ => (),
-        }
-        Ok(None)
-    }
-}
+pub mod linux;
 
 #[cfg(windows)]
 impl Entry {
@@ -132,17 +81,53 @@ fn separate_scopes() {
         Entry::new("a", "bc", "d", "e").0,
         Entry::new("ab", "c", "d", "e").0
     );
+    let id = Entry::new("default", "jenkins", "https://example.invalid", "alice").0;
+    for other in [
+        Entry::new("prod", "jenkins", "https://example.invalid", "alice"),
+        Entry::new("default", "jira", "https://example.invalid", "alice"),
+        Entry::new("default", "jenkins", "https://example.invalid/ci", "alice"),
+        Entry::new("default", "jenkins", "https://example.invalid", "bob"),
+    ] {
+        assert_ne!(other.0, id);
+    }
     assert!(validate("x\ny").is_err());
+    assert!(validate("   ").is_err());
 }
 
 #[test]
 #[ignore = "requires disposable desktop keyring"]
 fn native_roundtrip() {
-    let key = Entry::new("fixture", "test", "https://example.invalid", "test");
+    let profile = format!("fixture-{}", std::process::id());
+    let key = Entry::new(&profile, "test", "https://example.invalid", "test");
     assert!(key.load().unwrap().is_none());
     key.save("fixture-a").unwrap();
+    // Exercise the original Linux attribute contract in the disposable D-Bus session.
+    #[cfg(target_os = "linux")]
+    {
+        use secret_service::{blocking::SecretService, EncryptionType};
+        let service = SecretService::connect(EncryptionType::Dh).unwrap();
+        let store = service.get_default_collection().unwrap();
+        let entries = store
+            .search_items(std::collections::HashMap::from([
+                ("application", "agent-memory-kit"),
+                ("purpose", "vault-v1"),
+                ("id", key.0.as_str()),
+            ]))
+            .unwrap();
+        assert_eq!(entries.len(), 1);
+        assert!(entries[0].get_secret().unwrap() == b"fixture-a");
+        linux::with_keyring(|keyring| {
+            assert!(keyring.hosted("unsupported").is_err());
+            assert_eq!(keyring.hosted("openai")?.status()?, "missing");
+            Ok(())
+        })
+        .unwrap();
+    }
+    assert!(key.save("invalid\nvalue").is_err());
+    assert!(key.load().unwrap().unwrap().as_str() == "fixture-a");
     key.save("fixture-b").unwrap();
     assert!(key.load().unwrap().unwrap().as_str() == "fixture-b");
+    key.remove().unwrap();
     key.remove().unwrap();
     assert!(key.load().unwrap().is_none());
 }
