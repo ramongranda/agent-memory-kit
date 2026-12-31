@@ -139,6 +139,12 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
             } else {
                 (rest, None)
             };
+            let (rest, opencode) = match rest {
+                [flag, model, tail @ ..] if flag == "--opencode" && models.is_none() => {
+                    (tail, Some(model))
+                }
+                _ => (rest, None),
+            };
             let profiles = match rest {
                 [] => std::env::var_os("XDG_CONFIG_HOME")
                     .map(PathBuf::from)
@@ -150,14 +156,16 @@ pub fn dispatch(args: &[String], location: &Path) -> Result<(), Error> {
             };
             let mut command = Command::new(runtime.join("amk-handoff"));
             command.arg("--web-profiles").arg(profiles);
-            if let Some((codex, copilot)) = models {
-                command.args([
-                    "--correction-eval",
-                    "--codex-model",
-                    codex,
-                    "--copilot-model",
-                    copilot,
-                ]);
+            if let Some(model) = opencode {
+                command.arg("--opencode-model").arg(model);
+            }
+            if let Some((codex, peer)) = models {
+                let (flag, model) = peer
+                    .strip_prefix("opencode:")
+                    .map_or(("--copilot-model", peer.as_str()), |m| {
+                        ("--opencode-model", m)
+                    });
+                command.args(["--correction-eval", "--codex-model", codex, flag, model]);
             }
             command.exec()
         }

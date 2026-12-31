@@ -1,6 +1,8 @@
 //! Exercise two independent hosted clients with a disposable repository and vault.
 #[path = "handoff/correction_eval.rs"]
 mod correction_eval;
+#[path = "handoff/opencode.rs"]
+mod opencode;
 use anyhow::{bail, ensure, Context, Result};
 use clap::Parser;
 use serde_json::{json, Value};
@@ -8,6 +10,7 @@ use std::{
     collections::BTreeMap,
     env, fs,
     io::{self, IsTerminal, Read},
+    os::unix::fs::PermissionsExt,
     path::PathBuf,
     process::Stdio,
     time::Duration,
@@ -19,12 +22,14 @@ use zeroize::Zeroizing;
 struct Args {
     #[arg(long,conflicts_with_all=["prompt","credential_stdin"])]
     web_profiles: Option<PathBuf>,
-    #[arg(long, requires_all = ["web_profiles","codex_model","copilot_model"])]
+    #[arg(long, requires_all = ["web_profiles","codex_model","peer_model"])]
     correction_eval: bool,
     #[arg(long, requires = "correction_eval")]
     codex_model: Option<String>,
-    #[arg(long, requires = "correction_eval")]
+    #[arg(long, requires = "correction_eval", group = "peer_model")]
     copilot_model: Option<String>,
+    #[arg(long, requires = "web_profiles", group = "peer_model")]
+    opencode_model: Option<String>,
     #[arg(long, conflicts_with = "credential_stdin")]
     prompt: bool,
     #[arg(long, hide = true)]
@@ -75,6 +80,9 @@ impl Lab {
         Ok(String::from_utf8(output.stdout)?)
     }
     async fn agent(&self, client: &str, prompt: &str, server: &Value, env: &Env) -> Result<String> {
+        if client == "opencode" {
+            return opencode::call(self, prompt, server, env).await;
+        }
         if client == "copilot" {
             let config = json!({"mcpServers":{"lab-handoff":server}}).to_string();
             let prompt = prompt.replace("agent-memory-kit", "lab-handoff");
@@ -176,7 +184,12 @@ async fn exercise(args: Args) -> Result<()> {
             .map(|p| p.join(name))
             .find(|p| p.is_file())
     };
-    let missing: Vec<_> = ["codex", "copilot", "amk", "basic-memory", "git"]
+    let peer = if args.opencode_model.is_some() {
+        "opencode"
+    } else {
+        "copilot"
+    };
+    let missing: Vec<_> = ["codex", peer, "amk", "basic-memory", "git"]
         .into_iter()
         .filter(|x| executable(x).is_none())
         .collect();
@@ -213,7 +226,10 @@ async fn exercise(args: Args) -> Result<()> {
         println!("not_run: dedicated lab credentials required");
         return Ok(());
     }
-    let tmp = tempfile::Builder::new().prefix("amk-hosted-").tempdir()?;
+    let tmp = tempfile::Builder::new()
+        .prefix("amk-hosted-")
+        .permissions(fs::Permissions::from_mode(0o700))
+        .tempdir()?;
     let home = tmp.path();
     let repo = home.join("repo");
     let vault = home.join("vault");
@@ -278,7 +294,7 @@ async fn exercise(args: Args) -> Result<()> {
     let homes = if let Some(dir) = args.web_profiles {
         let dir = dir.canonicalize()?;
         ensure!(
-            dir.join("codex").is_dir() && dir.join("copilot").is_dir(),
+            dir.join("codex").is_dir() && dir.join(peer).is_dir(),
             "missing web profiles"
         );
         for key in ["DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"] {
@@ -286,7 +302,7 @@ async fn exercise(args: Args) -> Result<()> {
                 desktop.insert(key.into(), v);
             }
         }
-        [dir.join("codex"), dir.join("copilot")]
+        [dir.join("codex"), dir.join(peer)]
     } else {
         [
             PathBuf::from(data["codex"].as_str().context("missing codex profile")?),
@@ -298,9 +314,16 @@ async fn exercise(args: Args) -> Result<()> {
         ]
     };
     let mut codex = desktop.clone();
-    let mut copilot = desktop;
+    let mut partner = desktop;
     codex.insert("CODEX_HOME".into(), homes[0].display().to_string());
-    copilot.insert("COPILOT_HOME".into(), homes[1].display().to_string());
+    if let Some(model) = args.opencode_model {
+        let auth = homes[1].join("auth.json");
+        ensure!(auth.is_file(), "missing OpenCode lab auth.json");
+        partner.insert("AMK_OPENCODE_AUTH".into(), auth.display().to_string());
+        partner.insert("AMK_EVAL_MODEL".into(), model);
+    } else {
+        partner.insert("COPILOT_HOME".into(), homes[1].display().to_string());
+    }
     if !using_web {
         lab.run(
             "codex",
@@ -309,18 +332,21 @@ async fn exercise(args: Args) -> Result<()> {
             Some(&keys[0]),
         )
         .await?;
-        copilot.insert("COPILOT_GITHUB_TOKEN".into(), keys[1].clone());
+        partner.insert("COPILOT_GITHUB_TOKEN".into(), keys[1].clone());
     }
     let server = json!({"command":proxy.join("amk"),"args":["--repo",lab.repo,"mcp"],"type":"stdio","tools":["amk_brief","amk_record"],"env":{"HOME":home}});
     let calls = proxy.join("calls");
     if args.correction_eval {
         codex.insert("AMK_EVAL_MODEL".into(), args.codex_model.unwrap());
-        copilot.insert("AMK_EVAL_MODEL".into(), args.copilot_model.unwrap());
-        return correction_eval::run(&lab, &server, &calls, &codex, &copilot).await;
+        if let Some(model) = args.copilot_model {
+            partner.insert("AMK_EVAL_MODEL".into(), model);
+        }
+        ensure!(partner.contains_key("AMK_EVAL_MODEL"), "missing peer model");
+        return correction_eval::run(&lab, &server, &calls, &codex, peer, &partner).await;
     }
     for (writer, reader, we, re) in [
-        ("codex", "copilot", &codex, &copilot),
-        ("copilot", "codex", &copilot, &codex),
+        ("codex", peer, &codex, &partner),
+        (peer, "codex", &partner, &codex),
     ] {
         let key = format!("handoff-{writer}");
         let text = format!("Handoff-{}", Uuid::new_v4().simple());
@@ -361,4 +387,27 @@ fn main() -> Result<()> {
         .enable_all()
         .build()?
         .block_on(exercise(Args::parse()))
+}
+
+#[test]
+fn accepts_either_peer_for_correction_eval() {
+    let args = [
+        "amk-handoff",
+        "--web-profiles",
+        "lab",
+        "--correction-eval",
+        "--codex-model",
+        "test",
+    ];
+    assert!(Args::try_parse_from(args).is_err());
+    for model in ["--copilot-model", "--opencode-model"] {
+        assert!(Args::try_parse_from(args.into_iter().chain([model, "test"])).is_ok());
+    }
+    assert!(Args::try_parse_from(args.into_iter().chain([
+        "--copilot-model",
+        "a",
+        "--opencode-model",
+        "b"
+    ]))
+    .is_err());
 }

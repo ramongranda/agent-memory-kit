@@ -128,7 +128,8 @@ pub(super) async fn run(
     server: &Value,
     log: &Path,
     codex: &Env,
-    copilot: &Env,
+    peer: &str,
+    partner: &Env,
 ) -> Result<()> {
     ensure!(
         Command::new("rustc")
@@ -166,8 +167,8 @@ pub(super) async fn run(
     let root = seed.repo.parent().context("fixture root")?;
     let mut passed = 0;
     for (writer, reader, we, re) in [
-        ("codex", "copilot", codex, copilot),
-        ("copilot", "codex", copilot, codex),
+        ("codex", peer, codex, partner),
+        (peer, "codex", partner, codex),
     ] {
         for trial in 1..=3 {
             let prefix = format!("{writer}-{trial}");
