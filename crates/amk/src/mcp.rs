@@ -6,8 +6,55 @@ use serde_json::{json, Value};
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
+    time::Duration,
 };
 use tokio::{process::Command, sync::Mutex};
+
+const LOCAL_LIMIT: Duration = Duration::from_secs(30);
+const HOSTED_LIMIT: Duration = Duration::from_secs(30 * 60);
+
+// The credential broker starts a handoff which can itself launch several clients.
+// Keep the group leader unreaped while its descendants still hold output pipes.
+struct Helper(tokio::process::Child);
+impl Drop for Helper {
+    fn drop(&mut self) {
+        use rustix::process::{kill_process_group, Pid, Signal};
+        if let Some(pid) = self.0.id().and_then(|id| Pid::from_raw(id as i32)) {
+            let _ = kill_process_group(pid, Signal::KILL);
+        }
+    }
+}
+
+async fn helper_output(
+    cmd: &mut Command,
+    limit: Duration,
+    label: &str,
+) -> Result<std::process::Output> {
+    use std::process::{Output, Stdio};
+    use tokio::io::AsyncReadExt;
+    let mut child = Helper(
+        cmd.process_group(0)
+            .kill_on_drop(true)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?,
+    );
+    let mut out = child.0.stdout.take().context("missing stdout")?;
+    let mut err = child.0.stderr.take().context("missing stderr")?;
+    tokio::time::timeout(limit, async {
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        tokio::try_join!(out.read_to_end(&mut stdout), err.read_to_end(&mut stderr))?;
+        let status = child.0.wait().await?;
+        Ok(Output {
+            status,
+            stdout,
+            stderr,
+        })
+    })
+    .await
+    .with_context(|| format!("{label} timed out after {} seconds", limit.as_secs()))?
+}
 
 #[derive(clap::Parser)]
 #[command(name = "amk mcp", about = "Serve the bound repository over MCP stdio")]
@@ -51,10 +98,7 @@ impl Server {
     }
     async fn pilot(&self, name: &str, a: &Value) -> Result<Value> {
         let mut cmd = Command::new(self.runtime.join("amk-pilot"));
-        cmd.kill_on_drop(true)
-            .arg("--repo")
-            .arg(&self.repo)
-            .arg(name);
+        cmd.arg("--repo").arg(&self.repo).arg(name);
         if name == "log" {
             cmd.arg(a["outcome"].as_str().context("missing outcome")?)
                 .arg(a["event_id"].as_str().context("missing event ID")?);
@@ -77,7 +121,7 @@ impl Server {
                 );
             }
         }
-        let out = cmd.output().await?;
+        let out = helper_output(&mut cmd, LOCAL_LIMIT, "pilot").await?;
         ensure!(
             out.status.success(),
             "{}",
@@ -93,11 +137,12 @@ impl Server {
         if !broker.is_file() {
             return Ok(json!({"status":"broker_unavailable"}));
         }
-        let out = Command::new(broker)
-            .arg("status")
-            .kill_on_drop(true)
-            .output()
-            .await?;
+        let out = helper_output(
+            Command::new(broker).arg("status"),
+            LOCAL_LIMIT,
+            "credential status",
+        )
+        .await?;
         if !out.status.success() {
             return Ok(
                 json!({"status":"keyring_unavailable","action":"Check or unlock the desktop keyring."}),
@@ -139,18 +184,24 @@ impl Server {
         };
         if let Some(action) = revision_action {
             let mut slot = self.revisions.lock().await;
-            let (profile, session) = match slot.take() {
-                Some(pair) => pair,
-                None => {
-                    let profile = crate::binding::profile(&self.repo)?;
-                    let session = crate::backend::Session::connect(&profile).await?;
-                    (profile, session)
+            let repo = self.repo.clone();
+            let current =
+                tokio::task::spawn_blocking(move || crate::binding::profile(&repo)).await?;
+            if slot.as_ref().is_some_and(|(profile, session)| {
+                current.as_ref().ok() != Some(profile) || session.is_closed()
+            }) {
+                if let Some((_, session)) = slot.take() {
+                    session.close().await?;
                 }
-            };
-            let result =
-                crate::revisions::run(&session, &profile, &self.repo, action, &args).await?;
-            *slot = Some((profile, session));
-            return Ok(result);
+            }
+            let profile = current?;
+            if slot.is_none() {
+                let session = crate::backend::Session::connect(&profile).await?;
+                *slot = Some((profile, session));
+            }
+            // Borrow across the await so validation errors and cancellation preserve a healthy client.
+            let (profile, session) = slot.as_ref().context("missing memory session")?;
+            return crate::revisions::run(session, profile, &self.repo, action, &args).await;
         }
         if let Some(action) = name.strip_prefix("amk_pilot_") {
             return self.pilot(action, &args).await;
@@ -160,11 +211,12 @@ impl Server {
         }
         if name == "amk_run_hosted_handoff" {
             ensure!(self.hosted, "hosted execution disabled");
-            let out = Command::new(self.runtime.join("amk-credentials"))
-                .args(["run", "hosted-handoff"])
-                .kill_on_drop(true)
-                .output()
-                .await?;
+            let out = helper_output(
+                Command::new(self.runtime.join("amk-credentials")).args(["run", "hosted-handoff"]),
+                HOSTED_LIMIT,
+                "hosted handoff",
+            )
+            .await?;
             let text = std::str::from_utf8(&out.stdout)?;
             let passed: Vec<_> = ["codex to copilot", "copilot to codex"]
                 .into_iter()
@@ -273,23 +325,52 @@ pub fn serve(runtime: &Path, repo: PathBuf, hosted: bool) -> Result<()> {
                 inner: AsyncRwTransport::new_server(input, output),
                 initializing: true,
             };
-            match server.clone().serve(transport).await {
-                Ok(session) => {
-                    session.waiting().await?;
-                }
-                Err(rmcp::service::ServerInitializeError::ConnectionClosed(_)) => {}
-                Err(error) => return Err(error.into()),
-            }
+            let result = match server.clone().serve(transport).await {
+                Ok(session) => session
+                    .waiting()
+                    .await
+                    .map(|_| ())
+                    .map_err(anyhow::Error::from),
+                Err(rmcp::service::ServerInitializeError::ConnectionClosed(_)) => Ok(()),
+                Err(error) => Err(error.into()),
+            };
             if let Some((_, session)) = server.revisions.lock().await.take() {
                 session.close().await?;
             }
-            Ok(())
+            result
         })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn helper_timeout_stops_descendants_and_keeps_stdio_private() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let mut cmd = Command::new("sh");
+        cmd.current_dir(temp.path())
+            .arg("-c")
+            .arg("echo private >&2; (sleep 0.6; touch leaked) & echo started > ready; wait");
+        let error = helper_output(&mut cmd, Duration::from_millis(300), "fixture")
+            .await
+            .unwrap_err();
+        assert!(temp.path().join("ready").exists());
+        assert!(error.to_string().contains("timed out"));
+        assert!(!error.to_string().contains("private"));
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        assert!(!temp.path().join("leaked").exists());
+        let output = helper_output(
+            Command::new("sh").args(["-c", "echo ok; echo detail >&2; exit 7"]),
+            LOCAL_LIMIT,
+            "fixture",
+        )
+        .await?;
+        assert_eq!(output.status.code(), Some(7));
+        assert_eq!(output.stdout, b"ok\n");
+        assert_eq!(output.stderr, b"detail\n");
+        Ok(())
+    }
+
     #[tokio::test]
     async fn discovery_probe_then_initialize() -> Result<()> {
         use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};

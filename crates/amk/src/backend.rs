@@ -57,15 +57,21 @@ impl Session {
         verify_listing(&serde_json::from_slice(&listing.stdout)?, project, vault)?;
         let mut command = Command::new(backend);
         command
+            .kill_on_drop(true)
             .args(["mcp", "--project", project])
             .env("HF_HUB_OFFLINE", "1")
             .env("BASIC_MEMORY_NO_PROMOS", "1")
             .env("BASIC_MEMORY_SEMANTIC_EMBEDDING_PROVIDER", "fastembed")
             .env("BASIC_MEMORY_CLOUD_MODE", "false");
-        let session = ().serve(TokioChildProcess::new(command)?).await?;
-        let tools: BTreeSet<_> = session
-            .list_all_tools()
-            .await?
+        let session = timeout(
+            Duration::from_secs(30),
+            ().serve(TokioChildProcess::new(command)?),
+        )
+        .await
+        .context("memory initialization timed out")??;
+        let tools: BTreeSet<_> = timeout(Duration::from_secs(30), session.list_all_tools())
+            .await
+            .context("memory tool discovery timed out")??
             .into_iter()
             .map(|t| t.name.into_owned())
             .collect();
@@ -95,10 +101,27 @@ impl Session {
     ) -> Result<Value> {
         args.insert("project".into(), json!(self.project));
         args.insert("output_format".into(), json!("json"));
-        let result = self
+        let request = self
             .client
-            .call_tool(CallToolRequestParams::new(name).with_arguments(args))
-            .await?;
+            .call_tool(CallToolRequestParams::new(name).with_arguments(args));
+        let result = match timeout(Duration::from_secs(60), request).await {
+            Ok(Ok(response)) => response,
+            Ok(Err(error)) => {
+                if matches!(
+                    error,
+                    rmcp::ServiceError::TransportClosed
+                        | rmcp::ServiceError::TransportSend(_)
+                        | rmcp::ServiceError::Timeout { .. }
+                ) {
+                    self.client.cancellation_token().cancel();
+                }
+                return Err(error.into());
+            }
+            Err(_) => {
+                self.client.cancellation_token().cancel();
+                anyhow::bail!("memory operation timed out; outcome unknown");
+            }
+        };
         ensure!(result.is_error != Some(true), "memory operation rejected");
         let data = result.structured_content.context("missing memory result")?;
         let data = data.get("result").unwrap_or(&data);
@@ -108,8 +131,14 @@ impl Session {
         );
         Ok(data.clone())
     }
-    pub async fn close(self) -> Result<()> {
-        self.client.cancel().await?;
+    pub fn is_closed(&self) -> bool {
+        self.client.is_closed() || self.client.peer().is_transport_closed()
+    }
+    pub async fn close(mut self) -> Result<()> {
+        self.client
+            .close_with_timeout(Duration::from_secs(5))
+            .await?
+            .context("memory shutdown timed out")?;
         Ok(())
     }
 }
