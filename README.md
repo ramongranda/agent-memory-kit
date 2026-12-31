@@ -19,6 +19,7 @@ Agent is a family of tools for coding agents. Choose the components that fit you
 | [SkyVektor](https://github.com/ramongranda/skyvektor) | Test desktop workflows in a simulator and compare scripted runs. |
 | [Agent Memory Studio](https://github.com/ramongranda/agent-memory-studio) | Monitor Agent activity on the web, Windows, Linux and macOS. Pair Android or iOS for live reports and individual reviews. |
 | [Agent DevOps Kit](https://github.com/ramongranda/agent-devops-kit) | Connect agents to Jenkins, Jira, Confluence, GitHub Actions and SonarQube through MCP. |
+| [Agent Model Router](https://github.com/ramongranda/agent-model-router) | Zero-config Rust local model router with auto-discovery and 16-task evaluation across connected providers. |
 
 AMK uses [Basic Memory](https://github.com/basicmachines-co/basic-memory) for the shared vault. [Bref](https://github.com/alarboulletmarin/bref) can browse the same Markdown files. The panel and native readers now live in Studio. Install them separately if you want to explore reports.
 
@@ -93,7 +94,7 @@ The installed `amk mcp` server uses the Rust MCP SDK over stdio. Repository bind
 
 Install the optional runtime with `./install.sh --with-amk`. If Basic Memory is already installed in its uv tool environment, run `scripts/install-runtime.sh` from the checkout. The build requires Cargo and Rust 1.89 or later. For credentials, the desktop session must provide a persistent default Secret Service collection, such as a GNOME login keyring protected by a password. Install the Codex and Copilot CLIs before installing the runtime to capture their executable directories. Rerun the runtime installer if either CLI moves.
 
-[AMK Vault](crates/amk-vault/README.md) provides native credential storage for trusted Rust clients on Linux and Windows. Agent DevOps Kit scopes each service credential by profile, service, endpoint and account. The portable library does not make the entire AMK runtime available on Windows.
+[AMK Vault](crates/amk-vault/README.md) provides native credential storage for trusted Rust clients on Linux, Windows and macOS. Agent DevOps Kit scopes each service credential by profile, service, endpoint and account. The portable library does not make the entire AMK runtime available on Windows or macOS.
 
 The Ubuntu credential broker uses AMK Vault with the open-source `secret-service` crate. It stores two dedicated lab credentials in the desktop keyring and can use them for one named operation, `hosted-handoff`. The shared Markdown vault contains project knowledge. The keyring contains the credentials. The CLI exposes enrollment, status, removal and the approved operation. It has no command to print a token or to run an arbitrary program with one. [Rust library](https://github.com/open-source-cooperative/secret-service-rs) · [Secret Service specification](https://specifications.freedesktop.org/secret-service/latest/description.html)
 

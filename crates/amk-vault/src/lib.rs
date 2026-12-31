@@ -58,10 +58,14 @@ enum Action<'a> {
 #[cfg(target_os = "linux")]
 pub mod linux;
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 impl Entry {
     fn apply(&self, action: Action) -> Result<Option<Secret>> {
-        const ERROR: &str = "Windows Credential Manager unavailable";
+        const ERROR: &str = if cfg!(windows) {
+            "Windows Credential Manager unavailable"
+        } else {
+            "macOS Keychain unavailable"
+        };
         let entry = keyring::Entry::new("agent-memory-kit.vault-v1", &self.0).map_err(|_| ERROR)?;
         let result = match action {
             Action::Read => entry.get_password().map(|s| Some(Zeroizing::new(s))),

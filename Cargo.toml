@@ -1,4 +1,4 @@
 [workspace]
-members = ["crates/amk-vault", "crates/amk", "crates/amk-credentials", "crates/amk-pilot", "crates/amk-setup", "crates/amk-eval-bridge"]
-default-members = ["crates/amk", "crates/amk-credentials", "crates/amk-pilot", "crates/amk-setup"]
+members = ["crates/amk", "crates/amk-credentials", "crates/amk-pilot", "crates/amk-setup", "crates/amk-vault", "crates/amk-eval-bridge"]
+default-members = ["crates/amk", "crates/amk-credentials", "crates/amk-pilot", "crates/amk-setup", "crates/amk-vault"]
 resolver = "2"

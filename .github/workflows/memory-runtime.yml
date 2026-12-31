@@ -6,12 +6,17 @@ on:
 permissions:
   contents: read
 jobs:
-  windows-vault:
-    runs-on: windows-latest
+  native-vault:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: cargo test --locked -p amk-vault -- --include-ignored
+      - run: cargo test --locked -p amk-vault
+      - if: runner.os == 'Windows'
+        run: cargo test --locked -p amk-vault -- --ignored native_roundtrip
   isolated-memory:
     runs-on: ubuntu-latest
     timeout-minutes: 25

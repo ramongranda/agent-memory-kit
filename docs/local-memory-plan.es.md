@@ -381,3 +381,12 @@ Para latencia realizar calentamiento y al menos 100 consultas medidas por varian
 4. Un traspaso corto con el siguiente caso reproducible, la decisión pendiente y el criterio para cerrar la fase.
 
 **Primera decisión de producto** — Si ajustar el proyecto, ampliar la ventana de relaciones y leer la sección correcta ya resuelve la mayoría de los casos, distribuir primero esos cambios en el kit actual. El resto del plan queda condicionado a fallos reproducibles y a ganancias medibles.
+
+## 9. Integración del ecosistema (`amk-vault`, `amk-skills` y bucle de ahorro de tokens)
+
+*Actualización · 31 de diciembre de 2026*
+
+1. **Llavero unificado en `main` (`crates/amk-vault`):** integrado en el workspace principal para Linux (Secret Service), Windows (Credential Manager) y macOS (Keychain), compartido por `agent-devops-kit` y compatible con `agent-model-router` sin almacenar secretos en texto plano.
+2. **Catálogo de skills extensible (`amk-setup` / `amk-skills`):** soporte `--router` para validar e instalar el pack `amr` (`skills/amr-guide`) junto con `amk` y `skyvektor` en Codex, Copilot, Claude Code y OpenCode.
+3. **Bucle global de memoria y reducción de tokens:** combinar `amk brief` (reducción de contexto de entrada ≤1.200 B) con los resultados verificados de [`agent-model-router`](https://github.com/ramongranda/agent-model-router) (`amr sync-memory`, evaluaciones por tarea y benchmark determinista en Rust) y las trayectorias verificadas de [`skyvektor`](https://github.com/ramongranda/skyvektor) (M12) para evitar repetir exploración y minimizar tokens de forma acumulativa.
+4. **Frontera con ECC:** mantener [affaan-m/ECC](https://github.com/affaan-m/ECC) como fuente externa de workflows y skills de ingeniería; no reescribir ECC en Rust ni importar otro sistema de memoria dentro de AMK.
