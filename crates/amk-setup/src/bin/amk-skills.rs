@@ -14,6 +14,8 @@ struct Args {
     #[arg(long)]
     skyvektor: Option<PathBuf>,
     #[arg(long)]
+    router: Option<PathBuf>,
+    #[arg(long)]
     client: Vec<String>,
 }
 fn run() -> Result<Value> {
@@ -39,6 +41,9 @@ fn run() -> Result<Value> {
             let mut pack = catalog(&root, "amk")?;
             if let Some(sky) = args.skyvektor {
                 pack.extend(catalog(&sky, "skyvektor")?)
+            }
+            if let Some(router) = args.router {
+                pack.extend(catalog(&router, "amr")?)
             }
             let changed = if action == "validate" {
                 0

@@ -46,6 +46,7 @@ pub fn catalog(root: &Path, pack: &str) -> Result<Pack> {
     let suffixes = match pack {
         "amk" => "guide recall learn correction recipes handoff history maintenance onboarding",
         "skyvektor" => "guide inspect automate test verify recover teach compare diagnose",
+        "amr" => "guide",
         _ => bail!("unknown pack"),
     };
     let names: BTreeSet<_> = suffixes
